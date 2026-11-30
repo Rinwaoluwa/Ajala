@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -11,9 +12,7 @@ import { useTypeColors, type TypeColorKey } from '@shared/theme/postTypeColors';
 
 import { SkeletonBlock } from '../feedback/Skeleton';
 import { CARD_PHOTOS_ASPECT } from '../media/CardPhotos';
-import { SvgIcon } from '../ui/SvgIcon';
 import { Text } from '../ui/Text';
-import { VectorIcon } from '../ui/VectorIcon';
 import { formatCardDay, formatClock } from './formatPost';
 
 /**
@@ -106,7 +105,8 @@ const RADIUS = 14;
 /** How far a card sits from each side of the screen, in a list that fills it. */
 export const POST_CARD_INSET = 8;
 const PADDING = 16;
-const ICON = 18;
+/** The calendar and the pin: Ionicons' solid ones, as the design draws them (30 Nov), in the text's colour. */
+const ICON = 20;
 /** Between a glyph and its lines. */
 const ICON_GAP = 8;
 /** Either side of the hairline between when and where. */
@@ -291,7 +291,7 @@ function PostListCardComponent({
               >
                 {day ? (
                   <Fact
-                    icon={<SvgIcon name="calendar" size={ICON} tint={theme.foreground} />}
+                    icon={<Ionicons name="calendar" size={ICON} color={theme.foreground} />}
                     title={day}
                     detail={time}
                     takes={stacked ? 'line' : 'own'}
@@ -302,7 +302,7 @@ function PostListCardComponent({
                 ) : null}
                 {place ? (
                   <Fact
-                    icon={<VectorIcon name="pin" size={ICON} color={theme.foreground} />}
+                    icon={<Ionicons name="location" size={ICON} color={theme.foreground} />}
                     title={place}
                     detail={under}
                     takes={stacked ? 'line' : 'rest'}
