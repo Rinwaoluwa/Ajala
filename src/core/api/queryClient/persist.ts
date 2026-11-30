@@ -40,8 +40,9 @@ export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60_000;
  *     `images`, `price`, `rsvpState` and `visibility`, for the Saved list's card.
  *   5 (25 Nov): a trip on the Trips tab carries `images` and `price`, for its card.
  *   6 (30 Nov): a trip carries `countryCode`, for its card's "Accra, GH".
+ *   7 (30 Nov): a trip and a profile's post carry `formattedAddress`, for the card's area.
  */
-const CACHE_SHAPE = 6;
+const CACHE_SHAPE = 7;
 
 export const queryPersister = createAsyncStoragePersister({
   storage: AsyncStorage,

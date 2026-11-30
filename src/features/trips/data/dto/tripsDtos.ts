@@ -45,6 +45,8 @@ export interface PostCardDto {
   localityLabel: string | null;
   /** "GH". Null without a place; read with care, since older answers may leave it out. */
   countryCode?: string | null;
+  /** The place's full address; read with care, older answers may leave it out. */
+  formattedAddress?: string | null;
   /** Null when free or not given. There is no shared cost any more (backend answers C1). */
   price: PostPriceDto | null;
   /** Host not counted. */

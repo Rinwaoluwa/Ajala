@@ -41,6 +41,8 @@ export type TripCard = {
   localityLabel: string;
   /** The country's code ("GH"), for the card's "Accra, GH"; null when the post names none. */
   countryCode: string | null;
+  /** The place's full address, which names its area (the card's "Yaba, NG"); null when unknown. */
+  formattedAddress: string | null;
   /** Host not counted. */
   goingCount: number;
   status: TripStatus;

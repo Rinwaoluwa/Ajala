@@ -78,7 +78,7 @@ export { JoinPill, type JoinPillLabels, type JoinPillProps } from './post/JoinPi
 export { POST_CARD_INSET, PostListCard, PostListCardSkeleton, type PostListCardProps } from './post/PostListCard';
 export { PostHost, type PostHostProps } from './post/PostHost';
 export { PostCardActions, type PostCardActionsLabels, type PostCardActionsProps } from './post/PostCardActions';
-export { formatCardDate, formatCardDay, formatCardTime, formatClock, formatDistance } from './post/formatPost';
+export { areaOf, formatCardDate, formatCardDay, formatCardTime, formatClock, formatDistance } from './post/formatPost';
 export { SwirlPattern, type SwirlPatternProps } from './brand/SwirlPattern';
 export { StepProgress, type StepProgressProps, type StepProgressTone } from './feedback/StepProgress';
 

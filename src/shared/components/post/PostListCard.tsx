@@ -13,7 +13,7 @@ import { useTypeColors, type TypeColorKey } from '@shared/theme/postTypeColors';
 import { SkeletonBlock } from '../feedback/Skeleton';
 import { CARD_PHOTOS_ASPECT } from '../media/CardPhotos';
 import { Text } from '../ui/Text';
-import { formatCardDay, formatClock } from './formatPost';
+import { areaOf, formatCardDay, formatClock } from './formatPost';
 
 /**
  * A post as a card in a list (Home design, 24 Nov): the home feed's posts and
@@ -51,9 +51,11 @@ import { formatCardDay, formatClock } from './formatPost';
  * The whole card opens the post (`onPress`); what is in `photos`, `action`,
  * `corner` and `footer` keeps its own presses. It dips to 98% while pressed.
  *
- * Where is one line and is never cut short (product, 30 Nov): the city and its
- * country's code, "Berlin, DE", while that fits the room it has, and the code
- * alone, "DE", when it does not (`PlaceLine`). The venue's name is on the
+ * Where is one line and is never cut short (product, 30 Nov): the area and its
+ * country's code, "Yaba, NG" or "Berlin, DE", while that fits the room it has,
+ * and the code alone, "NG", when it does not (`PlaceLine`). The area is read
+ * from the address (`areaOf`): Lagos is one city to Google, so the city alone
+ * said "Lagos" for Yaba, Lekki and Surulere alike. The venue's name is on the
  * post's page, not here.
  *
  * Fitted to a phone's width, which is narrower than the design's frame:
@@ -93,6 +95,8 @@ export type PostListCardProps = {
   placeName: string | null;
   localityLabel: string | null;
   countryCode?: string | null;
+  /** The place's full address, which names its area ("…, Surulere, Lagos 101241, …"). */
+  formattedAddress?: string | null;
   /** Opens the post. */
   onPress: () => void;
   /** At the head of the card: its photos. */
@@ -143,6 +147,7 @@ function PostListCardComponent({
   placeName,
   localityLabel,
   countryCode = null,
+  formattedAddress = null,
   onPress,
   photos,
   host,
@@ -172,10 +177,10 @@ function PostListCardComponent({
 
   const day = when ? when.day : formatCardDay(startAt);
   const time = when ? when.time : formatClock(startAt);
-  // Where: the city (the first part of "Lagos, Nigeria") and the country's code, "Lagos, NG";
-  // and the code alone to fall back to when that does not fit. A post that names no city
-  // says what it can: the code, else the place's own name.
-  const city = localityLabel?.split(',')[0]?.trim() || null;
+  // Where: the area (Yaba, Surulere; else the city) and the country's code, "Yaba, NG"; and the
+  // code alone to fall back to when that does not fit. A post that names no city says what it
+  // can: the code, else the place's own name.
+  const city = areaOf(localityLabel, formattedAddress, placeName);
   const code = countryCode?.trim().toUpperCase() || null;
   const place = city && code ? `${city}, ${code}` : (city ?? code ?? placeName);
   const placeShort = city && code ? code : null;

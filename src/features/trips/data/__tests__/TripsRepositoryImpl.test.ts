@@ -84,6 +84,7 @@ describe('TripsRepository over the API', () => {
           placeName: 'Osu, Accra',
           localityLabel: 'Accra, Ghana',
           countryCode: 'GH',
+          formattedAddress: null,
           goingCount: 3,
           status: 'published',
           role: 'hosting',

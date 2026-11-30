@@ -46,3 +46,37 @@ export function formatDistance(km: number | null): string | null {
   if (km === null || !Number.isFinite(km)) return null;
   return km < 1 ? 'Under 1 km away' : `${Math.round(km)} km away`;
 }
+
+/** A road, not an area: the last word of a street's name as Google writes it. */
+const ROAD = /\b(rd|road|st|street|ave|avenue|dr|drive|way|close|cres|crescent|expy|expressway|hwy|highway|brg|bridge|ln|lane|blvd|boulevard)\.?$/i;
+
+/**
+ * The area of the city a post is in, for its card: "Yaba", "Surulere",
+ * "Victoria Island". Lagos is one city to Google, so a post's city says
+ * "Lagos" whether it is in Yaba or Lekki; the area is read from its address.
+ *
+ *   - A city of three parts ("Lekki, Lagos, Nigeria") is an area already.
+ *   - Otherwise the address part just before the city's own ("Surulere" in
+ *     "…, Surulere, Lagos 101241, Lagos, Nigeria"), unless it is a street, a
+ *     number or a plus code, or the place's own name.
+ *   - With none of that, the city.
+ */
+export function areaOf(
+  localityLabel: string | null,
+  formattedAddress: string | null,
+  placeName: string | null = null,
+): string | null {
+  const locality = (localityLabel ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  const city = locality[0] ?? null;
+  if (locality.length >= 3) return city;
+  if (!city || !formattedAddress) return city;
+  const parts = formattedAddress.split(',').map((p) => p.trim()).filter(Boolean);
+  const at = parts.findIndex((p) => p === city || p.startsWith(`${city} `));
+  const before = at > 0 ? parts[at - 1]! : null;
+  const isArea =
+    before !== null &&
+    !/\d/.test(before) &&
+    !ROAD.test(before) &&
+    before.toLowerCase() !== (placeName ?? '').trim().toLowerCase();
+  return isArea ? before : city;
+}

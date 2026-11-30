@@ -23,6 +23,7 @@ export function toTripCard(dto: PostCardDto | MyPostDto, role: TripRole): TripCa
     placeName: dto.placeName ?? null,
     localityLabel: dto.localityLabel ?? '',
     countryCode: dto.countryCode ?? null,
+    formattedAddress: dto.formattedAddress ?? null,
     goingCount: dto.goingCount ?? 0,
     // Only my own posts carry a status; every other list holds live posts.
     status: 'status' in dto && dto.status ? dto.status : 'published',

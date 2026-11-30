@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { formatCardDate, formatCardDay, formatClock, formatDistance } from '../formatPost';
+import { areaOf, formatCardDate, formatCardDay, formatClock, formatDistance } from '../formatPost';
 
 describe('post card text', () => {
   it('writes distances the way the card does', () => {
@@ -37,5 +37,36 @@ describe('a list card’s day and time', () => {
 
   it('writes the time on a twelve-hour clock', () => {
     expect(formatClock('2026-11-26T12:00:00Z')).toMatch(/^\d{1,2}:00\s?(AM|PM)$/);
+  });
+});
+
+describe('the area a card names', () => {
+  const LAGOS = 'Lagos, Nigeria';
+
+  it('reads the area from the address, just before the city', () => {
+    expect(areaOf(LAGOS, 'F9X6+W84, Alh. Masha Rd, Surulere, Lagos 101241, Lagos, Nigeria')).toBe('Surulere');
+    expect(
+      areaOf(LAGOS, 'University of Lagos, University Road Lagos Mainland Akoka, Yaba, Lagos 101245, Lagos, Nigeria'),
+    ).toBe('Yaba');
+    expect(areaOf(LAGOS, 'Plot 1376 Tiamiyu Savage St, Victoria Island, Lagos 106104, Lagos, Nigeria')).toBe(
+      'Victoria Island',
+    );
+  });
+
+  it('takes a city of three parts as the area itself', () => {
+    expect(areaOf('Lekki, Lagos, Nigeria', '2 Nike Art Gallery Rd, Lekki Phase I, Lekki 106104, Lagos, Nigeria')).toBe(
+      'Lekki',
+    );
+  });
+
+  it('keeps the city when the part before it is a road, a number or the place itself', () => {
+    expect(areaOf(LAGOS, 'Lekki - Ikoyi Link Brg, Lagos 106104, Lagos, Nigeria')).toBe('Lagos');
+    expect(areaOf(LAGOS, '12 Allen Avenue, Lagos, Nigeria')).toBe('Lagos');
+    expect(areaOf(LAGOS, 'Terra Kulture, Lagos, Nigeria', 'Terra Kulture')).toBe('Lagos');
+  });
+
+  it('keeps the city with no address, and says nothing with no city', () => {
+    expect(areaOf('Berlin, Germany', null)).toBe('Berlin');
+    expect(areaOf(null, 'Somewhere, Lagos')).toBeNull();
   });
 });

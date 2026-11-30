@@ -92,6 +92,7 @@ function SavedPostCardComponent({
       placeName={activity.placeName ?? activity.locality?.label ?? null}
       localityLabel={activity.locality?.label ?? null}
       countryCode={activity.locality?.countryCode ?? null}
+      formattedAddress={activity.formattedAddress}
       onPress={open}
       host={
         <PostHost

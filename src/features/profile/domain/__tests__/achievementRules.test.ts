@@ -28,6 +28,7 @@ const act = (over: Partial<ProfileActivity> = {}): ProfileActivity => ({
   startAt: `2026-0${(n % 9) + 1}-10T10:00:00Z`,
   placeName: null,
   locality: lagos,
+  formattedAddress: null,
   price: null,
   rsvpState: 'none',
   visibility: 'open',

@@ -56,6 +56,8 @@ export interface ActivityCardDto {
   localityLabel: string | null;
   /** ISO 3166-1 alpha-2 of the post's place. */
   countryCode: string | null;
+  /** The place's full address; read with care, older answers may leave it out. */
+  formattedAddress?: string | null;
   capacity: number | null;
   /** amount = amountCents / 10 ** exponent (spec §1.5); null when the post has no price. */
   price?: { amountCents: number; currency: string; exponent: number } | null;

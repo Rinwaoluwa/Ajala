@@ -49,6 +49,7 @@ export function toActivity(dto: ActivityCardDto): ProfileActivity {
     locality: dto.localityLabel?.trim()
       ? { label: dto.localityLabel.trim(), countryCode: dto.countryCode ?? null }
       : null,
+    formattedAddress: dto.formattedAddress ?? null,
     // A Plan carries no money (the API refuses it).
     price:
       dto.type !== 'plan' && dto.price
