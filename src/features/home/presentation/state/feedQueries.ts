@@ -22,6 +22,8 @@ export const feedKeys = {
   travelState: ['home', 'travelState'] as const,
   /** The posts this account hid, on this phone (`useHiddenPosts`). */
   hiddenPosts: (userId: string) => ['home', 'hiddenPosts', userId] as const,
+  /** One hidden post as a card, for the Hidden posts list (`useHiddenPost`). */
+  hiddenPost: (postId: string) => ['home', 'hiddenPost', postId] as const,
 };
 
 /**

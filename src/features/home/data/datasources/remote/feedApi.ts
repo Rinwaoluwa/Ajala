@@ -1,4 +1,4 @@
-import type { FeedPageDto, MeTravelDto, PostTypeDto, TeleportDto } from '../../dto/feedDtos';
+import type { FeedPageDto, MeTravelDto, PostCardDto, PostTypeDto, TeleportDto } from '../../dto/feedDtos';
 
 /** The API's version prefix, as every other client in the app writes it. */
 const V1 = '/api/v1';
@@ -50,6 +50,18 @@ export function createFeedApi(request: FeedRequest) {
       request<{ total?: number | null }>({
         method: 'GET',
         path: `${V1}/posts/${encodeURIComponent(postId)}/comments?limit=1`,
+      }),
+
+    /**
+     * One post, in the card's shape (`PostDetailDto` is the card and a little
+     * more): the Hidden posts list knows its posts only by id. 404 when it is
+     * gone, 403 when it may not be read, 402 when it is outside a free member's area.
+     */
+    getPost: (postId: string, headers: Record<string, string> | null) =>
+      request<PostCardDto>({
+        method: 'GET',
+        path: `${V1}/posts/${encodeURIComponent(postId)}`,
+        headers: headers ?? undefined,
       }),
 
     /** 204; 400 unknown place or not a city, 402 PAYMENT_REQUIRED without Travel, 503 map vendor down. */

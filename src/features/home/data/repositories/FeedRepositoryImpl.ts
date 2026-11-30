@@ -3,10 +3,14 @@ import { cityAt, endPlacesSession, placeDetails, searchCities } from '@core/plac
 
 import type { FeedRepository } from '../../domain/repositories/FeedRepository';
 import { createFeedApi, type FeedRequest } from '../datasources/remote/feedApi';
-import { toFeedError, toFeedPage, toTravelCity, toTravelState } from '../mappers/feedMappers';
+import { isApiError } from '@core/api/ApiError';
+import { toFeedError, toFeedPage, toPostCard, toTravelCity, toTravelState } from '../mappers/feedMappers';
 
 /** A search the caller cancelled: handed back as it is, so the query layer sees a cancel, not a failure. */
 const isAbort = (e: unknown) => (e as { name?: unknown } | null)?.name === 'AbortError';
+
+/** What the server says for a post this person cannot read: deleted, closed to them, or out of their area. */
+const GONE: ReadonlySet<string> = new Set(['NOT_FOUND', 'FORBIDDEN', 'PAYMENT_REQUIRED']);
 
 /**
  * `FeedRepository` over the API and the phone's place search. Every page sends
@@ -37,6 +41,16 @@ export function createFeedRepository(request: FeedRequest): FeedRepository {
   return {
     getFeed: (filter, cursor, limit) =>
       guard(async () => toFeedPage(await api.getFeed(filter, cursor, limit, await getClientLocationHeader()))),
+    getPost: (postId) =>
+      guard(async () => {
+        try {
+          return toPostCard(await api.getPost(postId, await getClientLocationHeader()));
+        } catch (e) {
+          // Not this person's to read any more: an answer, not a failure.
+          if (isApiError(e) && GONE.has(e.code)) return null;
+          throw e;
+        }
+      }),
     getPostCommentCount: async (postId) => {
       try {
         const total = (await api.getPostCommentCount(postId)).total;

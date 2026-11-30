@@ -254,8 +254,8 @@ These three are related:
 **Status: Open.**
 
 - **Problem:** the design's post menu has "Hide post", "Not interested" (see fewer posts like this) and "Mute this person" (stop seeing their posts). None has an endpoint (`/posts/:id/hide`, `/posts/:id/not-interested` and `/users/:id/mute` are 404).
-- **Today:** "Hide post" is done on the phone (the post is remembered there and left out of the feed), so it does not follow the person to another phone. The other two are left out: "see fewer like this" needs the server's ranking, and a mute nobody can see or undo would be a trap.
-- **Proposal:** `POST` / `DELETE /posts/:id/hide`; `POST` / `DELETE /users/:id/mute` with `GET /me/mutes` for a settings list, both leaving the feed, map and search; and a decision on what "Not interested" should change.
+- **Today:** "Hide post" is done on the phone (the post is remembered there and left out of the feed), so it does not follow the person to another phone. Settings has a "Hidden posts" list (29 Nov) with Unhide; the phone holds only ids, so the list asks for each post with `GET /posts/:id`. The other two are left out: "see fewer like this" needs the server's ranking, and a mute nobody can see or undo would be a trap.
+- **Proposal:** `POST` / `DELETE /posts/:id/hide` with `GET /me/hidden-posts` (cards, paged) for the Settings list; `POST` / `DELETE /users/:id/mute` with `GET /me/mutes` for a settings list, both leaving the feed, map and search; and a decision on what "Not interested" should change.
 
 ### B14. Posts without photos
 **Status: Done on staging (checked 23 Nov, 10:20 WAT): a Meetup, a Group and an Event each published with no `images`. The carousel question below is still open. Dev not checked: no working dev test login.**

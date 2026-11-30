@@ -9,6 +9,9 @@ export const makeLoadFeed =
   (filter: FeedFilter, cursor: string | null = null) =>
     repo.getFeed(filter, cursor, FEED_PAGE_SIZE);
 
+/** One post as a card, or null when this person can no longer read it (the Hidden posts list). */
+export const makeLoadPost = (repo: FeedRepository) => (postId: string) => repo.getPost(postId);
+
 /** A post's comment count, while the feed's cards don't carry one (B11). */
 export const makeLoadPostCommentCount = (repo: FeedRepository) => (postId: string) =>
   repo.getPostCommentCount(postId);

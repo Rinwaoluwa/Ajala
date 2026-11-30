@@ -13,6 +13,7 @@ export { SessionsScreen } from './presentation/screens/SessionsScreen';
 export { DataExportScreen } from './presentation/screens/DataExportScreen';
 export { DeleteAccountScreen } from './presentation/screens/DeleteAccountScreen';
 export { DraftsScreen } from './presentation/screens/DraftsScreen';
+export { HiddenPostsScreen } from './presentation/screens/HiddenPostsScreen';
 export { NotificationSettingsScreen } from './presentation/screens/NotificationSettingsScreen';
 export { AppearanceScreen } from './presentation/screens/AppearanceScreen';
 export { PrivacySafetyScreen } from './presentation/screens/PrivacySafetyScreen';

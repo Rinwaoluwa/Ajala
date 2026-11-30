@@ -9,3 +9,5 @@ export { homeRoutes } from './presentation/navigation/routes';
 export type { PostCard, PostType } from './domain/entities/Feed';
 /** A post's comment count for its card, wherever the feed's card is drawn (the Saved list). */
 export { useCardCommentCount } from './presentation/hooks/useCardCommentCount';
+/** The posts this account hid from its feed, for Settings' Hidden posts: the list, and one of them as a card. */
+export { useHiddenPost, useHiddenPostList } from './presentation/hooks/useHiddenPostList';

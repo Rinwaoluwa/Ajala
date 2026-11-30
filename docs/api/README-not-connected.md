@@ -58,7 +58,7 @@ No call was found to an endpoint that is not in the spec.
 
 | What the person sees | Where | What backs it today | Could the API back it? | Tracked |
 |---|---|---|---|---|
-| **Hide post** in a feed card's ⋯ menu, with Undo | `src/features/home/data/datasources/local/postListStores.ts`, `FeedPost.tsx` | A list kept on the phone, per account. It does not follow the person to another phone | No endpoint | B13 (open) |
+| **Hide post** in a feed card's ⋯ menu, with Undo, and **Settings / Hidden posts** (the list, with Unhide) | `src/features/home/data/datasources/local/postListStores.ts`, `FeedPost.tsx`, `src/features/settings/presentation/screens/HiddenPostsScreen.tsx` | A list kept on the phone, per account. It does not follow the person to another phone. The Settings list reads each post with `GET /posts/:id` | No endpoint | B13 (open) |
 | **Recent searches** in the Explore list | `src/features/explore/data/datasources/local/recentSearchStore.ts` | The last 6, kept on the phone | No endpoint | Not tracked |
 | **Suggestions while typing** in the Explore list's search | `ExploreListSheet.tsx` (`Suggestions`) | Matched on the phone against recent searches and `GET /interests`. The API has no typeahead | No | B17 (not needed for now) |
 | **"Before you RSVP" seen once** | `src/features/explore/data/datasources/local/rsvpNoticeStore.ts` | A flag on the phone; shown again on a new phone | No | Not tracked |

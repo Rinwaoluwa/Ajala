@@ -8,7 +8,7 @@ Settings and its pages (Figma, light and dark), over API map §10:
 | Screen | Route | API |
 | --- | --- | --- |
 | Settings (hub) | `/(app)/settings` | `GET /me`, `GET /me/posts?status=draft` (count), `GET /app/config` (Help, About), Log out → auth's sign-out |
-| Edit profile | `settings/edit-profile` | `PATCH /me` (only what changed: `homePlaceId`; languages, links, `travelStyles` and `favouriteDestinationIds` merged into `extras`), `POST /me/avatar`, `GET /handles/availability`; cities from Google places (`@core/places` `searchCities`, no API endpoint) |
+| Edit profile | `settings/edit-profile` | `PATCH /me` (only what changed: `homePlaceId`; languages, links, `travelStyles` and `favouriteDestinationIds` merged into `extras`), `POST /me/avatar`, `GET /handles/availability`; cities from Google places (`@core/places` `searchCities`, no API endpoint). A refused save (400) names its parts: the API's field paths (`extras.languages`) are read into `SettingsError.fields`, and the screen marks each in red, says what to do, and scrolls to the first. Languages stop at 10, as the API does |
 | Account & security | `settings/account` | — (menu; "Change password" reads "Set a password" for a Google/Apple-only account) |
 | Change email | `settings/change-email` | `POST /me/email/change` → code → `/confirm`; "Confirm it's you" on 403 |
 | Change / set password | `settings/change-password` | `POST /me/password`; or, with no `email` identity, `POST /me/password/set` (re-auth on 403) |
@@ -23,10 +23,11 @@ Settings and its pages (Figma, light and dark), over API map §10:
 | Your reports | `settings/reports` | `GET /me/reports` (paged, "Show more") |
 | Safety tips | `settings/safety-tips` | static |
 | Blocked accounts | `settings/blocked` | `GET /me/blocks`, `DELETE /users/:id/block` |
+| Hidden posts | `settings/hidden-posts` | none for the list — the posts hidden from the feed are kept on the phone by `home` (`useHiddenPostList`, backend request B13); each row reads its post with `GET /posts/:id` (`useHiddenPost`). Unhide puts the post back in the feed |
 | About AJALA | `settings/about` | `GET /app/config` |
 
 Screens take callbacks (`onBack`, `onNavigate(to)`); `app/(app)/settings/*` turns them into routes
-with `settingsRoutes`. That map is now 17 entries, past the architecture's ten: the account pages
+with `settingsRoutes`. That map is now 18 entries, past the architecture's ten: the account pages
 are the obvious piece to split into their own feature (spec §7 suggests `features/account`).
 
 ## Notes

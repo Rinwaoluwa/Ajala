@@ -4,6 +4,7 @@ import type { FeedRequest } from './data/datasources/remote/feedApi';
 import {
   makeEndCitySearch,
   makeLoadFeed,
+  makeLoadPost,
   makeLoadPostCommentCount,
   makeLoadTravelState,
   makeCityNameAt,
@@ -21,6 +22,7 @@ export function createHomeUseCases(request: FeedRequest) {
   const repo = createFeedRepository(request);
   return {
     loadFeed: makeLoadFeed(repo),
+    loadPost: makeLoadPost(repo),
     loadPostCommentCount: makeLoadPostCommentCount(repo),
     searchCities: makeSearchCities(repo),
     placeName: makePlaceName(repo),

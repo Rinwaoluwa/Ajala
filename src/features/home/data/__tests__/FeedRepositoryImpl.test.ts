@@ -224,6 +224,32 @@ describe('feed repository', () => {
     expect(endPlacesSession).toHaveBeenCalled();
   });
 
+  it('reads one post as a card, for the Hidden posts list', async () => {
+    const { request, calls } = fake(() => PAGE.items[0]);
+    const post = await createFeedRepository(request).getPost('p 1');
+
+    expect(calls[0]).toEqual({
+      method: 'GET',
+      path: '/api/v1/posts/p%201',
+      headers: { 'X-Client-Location': '6.453,3.396' },
+    });
+    expect(post).toMatchObject({ id: 'p1', title: 'Art Lagos 2026 - Opening Night', imageUrl: 'https://cdn/card.jpg' });
+  });
+
+  it('reads a post this person can no longer read as none, and any other failure as a failure', async () => {
+    const gone = [
+      new ApiError({ code: 'NOT_FOUND', message: 'gone', status: 404 }),
+      new ApiError({ code: 'FORBIDDEN', message: 'private', status: 403 }),
+      new ApiError({ code: 'PAYMENT_REQUIRED', message: 'outside your area', status: 402 }),
+    ];
+    for (const error of gone) {
+      const { request } = fake(() => error);
+      await expect(createFeedRepository(request).getPost('p1')).resolves.toBeNull();
+    }
+    const { request } = fake(() => new ApiError({ code: 'NETWORK', message: 'offline', status: 0 }));
+    await expect(createFeedRepository(request).getPost('p1')).rejects.toMatchObject({ code: 'network' });
+  });
+
   it('leaves the cursor out of the first page', async () => {
     const { request, calls } = fake(() => PAGE);
     await createFeedRepository(request).getFeed('all', null, 20);

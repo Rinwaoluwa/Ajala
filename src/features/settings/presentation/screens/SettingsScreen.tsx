@@ -2,6 +2,7 @@ import { Alert, Linking } from 'react-native';
 
 import { openInApp } from '@core/links/openInApp';
 import { useSignOut } from '@features/auth';
+import { useHiddenPostList } from '@features/home';
 import { ListGroup, ListRow } from '@shared/components';
 import { useAppearancePreference } from '@shared/state/appearance';
 
@@ -16,6 +17,7 @@ import { haptics } from '@shared/feedback/haptics';
 /**
  * Settings (Figma Settings, light and dark): who is signed in, then ACCOUNT,
  * PREFERENCES and SUPPORT. The Drafts row counts `GET /me/posts?status=draft`;
+ * Hidden posts counts the posts hidden from the feed on this phone;
  * Appearance shows the theme chosen on this phone. Log out asks first.
  */
 export type SettingsScreenProps = {
@@ -73,6 +75,7 @@ export function SettingsScreen({ onBack, onNavigate, onOpenProfile }: SettingsSc
           value={drafts.drafts ? String(drafts.drafts.length) : undefined}
           onPress={() => onNavigate('drafts')}
         />
+        <HiddenPostsRow onPress={() => onNavigate('hiddenPosts')} />
       </ListGroup>
       <ListGroup title={copy.preferences}>
         <ListRow
@@ -92,6 +95,23 @@ export function SettingsScreen({ onBack, onNavigate, onOpenProfile }: SettingsSc
   );
 }
 
+/**
+ * The Hidden posts row, with how many there are at its right once the list is
+ * read. The list is read here, in the row, so bringing a post back re-draws
+ * this one row and not the whole of Settings.
+ */
+function HiddenPostsRow({ onPress }: { onPress: () => void }) {
+  const copy = settingsCopy.hub;
+  const hidden = useHiddenPostList();
+  return (
+    <ListRow
+      title={copy.hiddenPosts}
+      subtitle={copy.hiddenPostsBody}
+      value={hidden.count ? String(hidden.count) : undefined}
+      onPress={onPress}
+    />
+  );
+}
 
 /**
  * The Appearance row, with "System", "Light" or "Dark" at its right. The choice

@@ -27,7 +27,11 @@ export function BlockedAccountsScreen({ onBack }: { onBack: () => void }) {
     ]);
 
   return (
-    <SettingsFrame title={copy.title} onBack={onBack}>
+    <SettingsFrame
+      title={copy.title}
+      onBack={onBack}
+      centered={!blocked.failed && blocked.blocked?.length === 0}
+    >
       {blocked.failed ? (
         <LoadFailed onRetry={blocked.retry} />
       ) : !blocked.blocked ? (

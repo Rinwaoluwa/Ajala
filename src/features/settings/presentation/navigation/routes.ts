@@ -17,6 +17,7 @@ export const settingsRoutes = {
   dataExport: '/(app)/settings/data-export',
   deleteAccount: '/(app)/settings/delete-account',
   drafts: '/(app)/settings/drafts',
+  hiddenPosts: '/(app)/settings/hidden-posts',
   notifications: '/(app)/settings/notifications',
   appearance: '/(app)/settings/appearance',
   privacy: '/(app)/settings/privacy',

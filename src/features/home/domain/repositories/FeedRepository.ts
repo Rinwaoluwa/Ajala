@@ -1,9 +1,15 @@
-import type { FeedFilter, FeedPage, TravelCity, TravelState } from '../entities/Feed';
+import type { FeedFilter, FeedPage, PostCard, TravelCity, TravelState } from '../entities/Feed';
 
 /** The feed's contract; the data layer implements it over the API. Rejects with `FeedError`. */
 export interface FeedRepository {
   /** The server picks the point (teleport, then the phone's location); the app never sends a place. */
   getFeed(filter: FeedFilter, cursor: string | null, limit: number): Promise<FeedPage>;
+  /**
+   * One post as a card, for a list that knows its posts only by id (Hidden
+   * posts). Null when this person can no longer read it: deleted, made
+   * private to others, or outside their area.
+   */
+  getPost(postId: string): Promise<PostCard | null>;
   /**
    * How many comments a post has, for its comment button: feed cards don't carry
    * the count yet (backend request B11). Null when it could not be read; never rejects.
