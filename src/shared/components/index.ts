@@ -90,6 +90,7 @@ export { LoadingRing, type LoadingRingProps } from './feedback/LoadingRing';
 export { Toast, type ToastProps } from './feedback/Toast';
 export { SkeletonBlock, SkeletonPulse, type SkeletonBlockProps } from './feedback/Skeleton';
 export { Sheet, type SheetProps } from './overlay/Sheet';
+export { DetailSheet, type DetailSheetContent, type DetailSheetProps } from './overlay/DetailSheet';
 export { SuccessSheet, type SuccessSheetProps } from './overlay/SuccessSheet';
 export { PillTabs, type PillColor, type PillTabsProps, type PillTabOption } from './navigation/PillTabs';
 export {

@@ -39,7 +39,7 @@ Achievements):
   and Edit profile) for the handle, photo, name, pronouns, home city, tagline, bio,
   interests, languages, travel style, favourite places, social links and featured photos; settings
   and messages as glass buttons; Edit profile and Share (the links host,
-  `https://go.ajalatrvl.com/users/<id>`, host from `EXPO_PUBLIC_LINKS_HOST`); Saved activities (a row in Travel details); and the achievements preview.
+  `https://go.ajalatrvl.com/users/<id>`, host from `EXPO_PUBLIC_LINKS_HOST`); Saved activities (a row in Travel details, whose languages, travel style and favourite places rows stay on one line and open a native sheet with all of them); and the achievements preview.
   It has no lists of posts (product, 25 Nov). The design drew My posts and Saved at its foot, and
   Going and Requested followed them: My posts is now a pill on the Trips tab, Going and Requested
   are Trips' Upcoming and Requests, and Saved is the Saved activities screen.

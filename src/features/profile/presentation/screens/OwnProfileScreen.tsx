@@ -214,7 +214,6 @@ export function OwnProfileScreen(props: OwnProfileScreenProps) {
             instagram: links?.instagram,
             tiktok: links?.tiktok,
           }}
-          onEdit={props.onEditProfile}
           onSaved={props.onSaved}
         />
 

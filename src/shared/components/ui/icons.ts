@@ -129,6 +129,11 @@ export const icons = {
     symbol: 'scope',
     android: require('@expo/material-symbols/my_location.xml') as number,
   },
+  /** A plane, for travel. It points right on iOS and up on Android; the caller turns it. */
+  plane: {
+    symbol: 'airplane',
+    android: require('@expo/material-symbols/flight.xml') as number,
+  },
   chevronRight: {
     symbol: 'chevron.right',
     android: require('@expo/material-symbols/chevron_right.xml') as number,
