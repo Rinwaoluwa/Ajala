@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, {
@@ -22,10 +23,18 @@ import type { FeedPlace } from '../hooks/useFeed';
 import { ProTag } from './ProTag';
 
 /**
- * The top of the home feed: a coral pin, where the feed looks (Plus Jakarta 24)
+ * The top of the home feed: a location pin, where the feed looks (Plus Jakarta 24)
  * with a chevron that opens Travel, the line under it, and the bell and chat buttons
  * — 44pt pale-Marigold circles on light, Deep on dark; Liquid Glass circles where
  * the phone has it (`GlassSurface`).
+ *
+ * The pin, the bell and the chat are drawn filled (product, 30 Nov). The pin
+ * is Ionicons' solid `location-sharp` (a drop with a hole for its eye, as the design
+ * draws it) in the design's orange-red, `PIN`: a ready-made icon and a colour,
+ * rather than a filled state built for the supplied outline. The bell and the
+ * chat are filled in their colour with their own strokes over it a shade
+ * darker (`VectorIcon`), as the tab bar's chosen icon is: teal on light and
+ * Mist on dark. Lighter fills were tried for them and put back.
  *
  * The bell carries a small coral count while notifications are unread
  * (`unreadCount`, from the notifications feature via the route), and the chat
@@ -43,6 +52,11 @@ import { ProTag } from './ProTag';
  */
 
 const BUTTON = 44;
+/**
+ * The pin's fill: the design's orange-red, brighter than the brand's coral. Read
+ * off the design's frame (a screenshot), so right to within a few points.
+ */
+const PIN = '#EF4913';
 
 export type FeedHeaderProps = {
   /** Null until the feed (or `GET /me`'s teleport) says where it looks. */
@@ -184,7 +198,7 @@ export function FeedHeader({
         {shown ? (
           <Animated.View entering={FadeIn.duration(220)}>
             <View className="flex-row items-center" style={{ gap: 8 }}>
-              <VectorIcon name="pin" size={20} color={palette.coral} />
+              <Ionicons name="location-sharp" size={22} color={PIN} />
               <Text variant="headingLg" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {title}
               </Text>
@@ -200,7 +214,7 @@ export function FeedHeader({
         ) : (
           <View>
             <View className="flex-row items-center" style={{ gap: 10 }}>
-              <VectorIcon name="pin" size={22} color={theme.skeleton} />
+              <Ionicons name="location-sharp" size={24} color={theme.skeleton} />
               <SkeletonBlock width={96} height={22} radius={6} />
             </View>
             <View className="mt-8">
@@ -236,7 +250,7 @@ export function FeedHeader({
                 justifyContent: 'center',
               }}
             >
-              <VectorIcon name={icon} size={22} color={iconTint} />
+              <VectorIcon name={icon} size={22} color={iconTint} filled />
             </GlassSurface>
             {/* Always there: it animates itself in and out (`UnreadBadge`). */}
             <UnreadBadge count={count} />
