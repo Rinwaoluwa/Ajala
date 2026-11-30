@@ -74,6 +74,8 @@ function TripListCardComponent({ trip, onOpen }: { trip: TripCard; onOpen: () =>
       // A trip with no place of its own names its city.
       placeName={trip.placeName ?? (trip.localityLabel || null)}
       localityLabel={trip.localityLabel || null}
+      // Read with care: a trip saved before 30 Nov has none.
+      countryCode={trip.countryCode ?? null}
       onPress={onOpen}
       photos={
         trip.images.length > 0 ? (

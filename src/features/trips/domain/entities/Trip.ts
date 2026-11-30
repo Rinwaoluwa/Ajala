@@ -39,6 +39,8 @@ export type TripCard = {
   placeName: string | null;
   /** "Accra, Ghana": the city and country of the post's place (`localityLabel`), or '' when it has none. */
   localityLabel: string;
+  /** The country's code ("GH"), for the card's "Accra, GH"; null when the post names none. */
+  countryCode: string | null;
   /** Host not counted. */
   goingCount: number;
   status: TripStatus;

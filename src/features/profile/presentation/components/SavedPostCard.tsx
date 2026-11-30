@@ -91,6 +91,7 @@ function SavedPostCardComponent({
       // A post with no place of its own (or a locked one, whose place is withheld) names its city.
       placeName={activity.placeName ?? activity.locality?.label ?? null}
       localityLabel={activity.locality?.label ?? null}
+      countryCode={activity.locality?.countryCode ?? null}
       onPress={open}
       host={
         <PostHost

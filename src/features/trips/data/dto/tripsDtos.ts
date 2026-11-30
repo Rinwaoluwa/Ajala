@@ -43,6 +43,8 @@ export interface PostCardDto {
   placeName: string | null;
   /** "Accra, Ghana": the city and country of the post's place. Null without a place (a draft). */
   localityLabel: string | null;
+  /** "GH". Null without a place; read with care, since older answers may leave it out. */
+  countryCode?: string | null;
   /** Null when free or not given. There is no shared cost any more (backend answers C1). */
   price: PostPriceDto | null;
   /** Host not counted. */

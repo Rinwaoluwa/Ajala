@@ -29,6 +29,7 @@ const CARD: PostCardDto = {
   recurrence: null,
   placeName: 'Osu, Accra',
   localityLabel: 'Accra, Ghana',
+  countryCode: 'GH',
   price: null,
   goingCount: 3,
   rsvpState: 'going',
@@ -82,6 +83,7 @@ describe('TripsRepository over the API', () => {
           recurrence: null,
           placeName: 'Osu, Accra',
           localityLabel: 'Accra, Ghana',
+          countryCode: 'GH',
           goingCount: 3,
           status: 'published',
           role: 'hosting',
@@ -91,8 +93,10 @@ describe('TripsRepository over the API', () => {
   });
 
   it('lists what I am going to, asked to join and am waitlisted on, tagged by list', async () => {
+    // No city, and no country code at all (an older answer leaves it out): read as none.
+    const { countryCode: _left, ...noCode } = CARD;
     const weekly: PostCardDto = {
-      ...CARD,
+      ...noCode,
       type: 'group',
       localityLabel: null,
       recurrence: { frequency: 'weekly', endsOn: null },
@@ -111,6 +115,7 @@ describe('TripsRepository over the API', () => {
       role: 'going',
       recurrence: 'weekly',
       localityLabel: '',
+      countryCode: null,
       status: 'published',
     });
     expect(requested.items[0]?.role).toBe('requested');

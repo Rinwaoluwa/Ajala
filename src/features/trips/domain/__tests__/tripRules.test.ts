@@ -19,6 +19,7 @@ const trip = (id: string, startAt: string | null, extra: Partial<TripCard> = {})
   recurrence: null,
   placeName: null,
   localityLabel: 'Accra, Ghana',
+  countryCode: 'GH',
   goingCount: 3,
   status: 'published',
   role: 'hosting',

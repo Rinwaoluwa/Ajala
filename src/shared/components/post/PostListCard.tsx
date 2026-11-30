@@ -51,14 +51,18 @@ import { formatCardDay, formatClock } from './formatPost';
  * The whole card opens the post (`onPress`); what is in `photos`, `action`,
  * `corner` and `footer` keeps its own presses. It dips to 98% while pressed.
  *
+ * Where is one line and is never cut short (product, 30 Nov): the city and its
+ * country's code, "Berlin, DE", while that fits the room it has, and the code
+ * alone, "DE", when it does not (`PlaceLine`). The venue's name is on the
+ * post's page, not here.
+ *
  * Fitted to a phone's width, which is narrower than the design's frame:
  *   - The day is "Thu 26 Nov"; the year is written only when it is not this
  *     one (`formatCardDay`).
- *   - When keeps its width; where takes what is left and is what is cut short
- *     (one line each, with an ellipsis).
- *   - Where is never cut below eight letters to keep the action beside it:
- *     when there is not that much room (a narrow phone, a long label, larger
- *     text) the action goes under the line, at its end, and where has the
+ *   - When keeps its width; where takes what is left, and says the code alone
+ *     when the city does not fit in it.
+ *   - When there is not room for even the code beside the action (larger
+ *     text), the action goes under the line, at its end, and where has the
  *     whole width.
  *   - When even that is not room enough (the largest text sizes), when and
  *     where stack, each with a line to itself.
@@ -81,9 +85,14 @@ export type PostListCardProps = {
    * over several days ("18–20 Oct"), or one that repeats ("6:00 PM · Weekly").
    */
   when?: { day: string; time: string | null } | null;
-  /** The place's name; and the city around it ("Lagos, Nigeria"), of which the first part is written under. */
+  /**
+   * Where: the city and country around the place ("Lagos, Nigeria"), of which the
+   * city is written, and the country's code ("NG"), written after it. The
+   * place's own name is only written for a post that names no city.
+   */
   placeName: string | null;
   localityLabel: string | null;
+  countryCode?: string | null;
   /** Opens the post. */
   onPress: () => void;
   /** At the head of the card: its photos. */
@@ -133,6 +142,7 @@ function PostListCardComponent({
   when = null,
   placeName,
   localityLabel,
+  countryCode = null,
   onPress,
   photos,
   host,
@@ -162,20 +172,23 @@ function PostListCardComponent({
 
   const day = when ? when.day : formatCardDay(startAt);
   const time = when ? when.time : formatClock(startAt);
-  // The place, and the city under it: the first part of "Lagos, Nigeria". Not when the place
-  // is the city itself (a post with no venue named).
+  // Where: the city (the first part of "Lagos, Nigeria") and the country's code, "Lagos, NG";
+  // and the code alone to fall back to when that does not fit. A post that names no city
+  // says what it can: the code, else the place's own name.
   const city = localityLabel?.split(',')[0]?.trim() || null;
-  const place = placeName;
-  const under = city && place && !place.startsWith(city) ? city : null;
+  const code = countryCode?.trim().toUpperCase() || null;
+  const place = city && code ? `${city}, ${code}` : (city ?? code ?? placeName);
+  const placeShort = city && code ? code : null;
 
-  // What when and where need to sit side by side: the day in full, and the place up to
-  // PLACE_LETTERS letters. The line they share with the action wraps by this: with room for it
-  // and the action, one line; without, the action goes under. Without room for it even alone,
-  // the two stack. (Until the line is measured it is taken as roomy: nearly all are.)
+  // What when and where need to sit side by side: the day in full, and the least the place
+  // can say (the country's code; with none, up to PLACE_LETTERS letters). The line they share
+  // with the action wraps by this: with room for it and the action, one line; without, the
+  // action goes under. Without room for it even alone, the two stack. (Until the line is
+  // measured it is taken as roomy: nearly all are.)
   const [lineWidth, setLineWidth] = useState<number | null>(null);
   const whenNeeds = day ? ICON + ICON_GAP + lettersWide(Math.max(day.length, time?.length ?? 0), scale) : 0;
   const whereNeeds = place
-    ? ICON + ICON_GAP + lettersWide(Math.min(Math.max(place.length, under?.length ?? 0), PLACE_LETTERS), scale)
+    ? ICON + ICON_GAP + lettersWide(placeShort ? placeShort.length : Math.min(place.length, PLACE_LETTERS), scale)
     : 0;
   const factsNeed = whenNeeds + whereNeeds + (day && place ? FACTS_GAP * 2 + 1 : 0);
   const stacked = lineWidth !== null && lineWidth < factsNeed;
@@ -234,7 +247,10 @@ function PostListCardComponent({
           <Pressable
             {...press}
             accessibilityRole="button"
-            accessibilityLabel={[typeLabel, title, cost, costHere, day, time, place, under].filter(Boolean).join(', ')}
+            // Read out with the country's name in full, not its code.
+            accessibilityLabel={[typeLabel, title, cost, costHere, day, time, localityLabel ?? place]
+              .filter(Boolean)
+              .join(', ')}
             style={{ gap: 6 }}
           >
             {host ? null : <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>{tag}</View>}
@@ -292,10 +308,17 @@ function PostListCardComponent({
                 {day ? (
                   <Fact
                     icon={<Ionicons name="calendar" size={ICON} color={theme.foreground} />}
-                    title={day}
-                    detail={time}
                     takes={stacked ? 'line' : 'own'}
-                  />
+                  >
+                    <Text variant="labelXs" numberOfLines={1}>
+                      {day}
+                    </Text>
+                    {time ? (
+                      <Text variant="bodyXs" tone="muted" numberOfLines={1}>
+                        {time}
+                      </Text>
+                    ) : null}
+                  </Fact>
                 ) : null}
                 {day && place && !stacked ? (
                   <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: theme.border }} />
@@ -303,10 +326,10 @@ function PostListCardComponent({
                 {place ? (
                   <Fact
                     icon={<Ionicons name="location" size={ICON} color={theme.foreground} />}
-                    title={place}
-                    detail={under}
                     takes={stacked ? 'line' : 'rest'}
-                  />
+                  >
+                    <PlaceLine full={place} short={placeShort} />
+                  </Fact>
                 ) : null}
               </Pressable>
             ) : null}
@@ -327,21 +350,19 @@ function PostListCardComponent({
 }
 
 /**
- * One fact about the post: a glyph, a line, and a quieter line under it.
- * `takes` is the room it has: its `own` width (when, beside where), the `rest`
- * of the line (where, cut short when there is not enough), or a `line` to
- * itself (the two stacked).
+ * One fact about the post: a glyph and its words beside it (a line, and for
+ * when a quieter line under it). `takes` is the room it has: its `own` width
+ * (when, beside where), the `rest` of the line (where), or a `line` to itself
+ * (the two stacked).
  */
 function Fact({
   icon,
-  title,
-  detail,
   takes,
+  children,
 }: {
   icon: ReactNode;
-  title: string;
-  detail: string | null;
   takes: 'own' | 'rest' | 'line';
+  children: ReactNode;
 }) {
   return (
     <View
@@ -351,19 +372,50 @@ function Fact({
       ]}
     >
       {icon}
-      <View style={takes === 'own' ? undefined : { flex: 1 }}>
-        <Text variant="labelXs" numberOfLines={1}>
-          {title}
-        </Text>
-        {detail ? (
-          <Text variant="bodyXs" tone="muted" numberOfLines={1}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
+      <View style={takes === 'own' ? undefined : { flex: 1 }}>{children}</View>
     </View>
   );
 }
+
+/**
+ * Where, on one line and never cut short: `full` ("Berlin, DE") while it fits
+ * the room it has, and `short` (the country's code, "DE") when it does not.
+ *
+ * Both are measured: the room is this view's width, and what `full` needs is
+ * the width of a copy of it laid out of sight on a line as long as it likes.
+ * Until both are known `full` is shown (nearly every place fits), clipped
+ * rather than dotted for that one frame if it happens not to.
+ *
+ * With no `short` to fall back to (a post that names no country), `full` may
+ * take a second line, and only past that is it cut.
+ */
+function PlaceLine({ full, short }: { full: string; short: string | null }) {
+  const [room, setRoom] = useState<number | null>(null);
+  const [needs, setNeeds] = useState<number | null>(null);
+  const fits = room === null || needs === null || needs <= room + 0.5;
+  return (
+    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      {short ? (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ position: 'absolute', top: 0, left: 0, width: MEASURING_LINE, flexDirection: 'row', opacity: 0 }}
+        >
+          <Text variant="labelXs" numberOfLines={1} onLayout={(e) => setNeeds(e.nativeEvent.layout.width)}>
+            {full}
+          </Text>
+        </View>
+      ) : null}
+      <Text variant="labelXs" numberOfLines={short ? 1 : 2} ellipsizeMode={short ? 'clip' : 'tail'}>
+        {fits || !short ? full : short}
+      </Text>
+    </View>
+  );
+}
+
+/** A line longer than any place's name, for measuring one at its natural width. */
+const MEASURING_LINE = 2000;
 
 /** Memoised: a long list redraws only the card that changed. */
 export const PostListCard = memo(PostListCardComponent);

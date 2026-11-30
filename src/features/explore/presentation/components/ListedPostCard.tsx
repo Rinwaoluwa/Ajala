@@ -48,6 +48,7 @@ function ListedPostCardComponent({
       startAt={post.startAt}
       placeName={post.placeName}
       localityLabel={post.localityLabel}
+      countryCode={post.countryCode}
       onPress={onPress}
       photos={
         post.images.length > 0 ? (
