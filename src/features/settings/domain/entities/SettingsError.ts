@@ -46,15 +46,37 @@ export type SettingsErrorCode =
   | 'sessionExpired'
   | 'unknown';
 
+/**
+ * A part of Edit profile a save can be refused over, so the screen can mark
+ * where the trouble is rather than only say there is some.
+ */
+export type ProfileField =
+  | 'displayName'
+  | 'handle'
+  | 'bio'
+  | 'instagram'
+  | 'tiktok'
+  | 'website'
+  | 'interests'
+  | 'languages'
+  | 'travelStyles'
+  | 'favourites';
+
 export class SettingsError extends Error {
   readonly code: SettingsErrorCode;
   readonly availableAt: string | null;
+  /** With `invalidDetails` on saving the profile: the parts that were refused, when known. */
+  readonly fields: readonly ProfileField[];
 
-  constructor(code: SettingsErrorCode, init: { message?: string; availableAt?: string | null } = {}) {
+  constructor(
+    code: SettingsErrorCode,
+    init: { message?: string; availableAt?: string | null; fields?: readonly ProfileField[] } = {},
+  ) {
     super(init.message ?? code);
     this.name = 'SettingsError';
     this.code = code;
     this.availableAt = init.availableAt ?? null;
+    this.fields = init.fields ?? [];
   }
 }
 

@@ -52,6 +52,24 @@ describe('settings use cases', () => {
     expect(calls).toEqual(['updateAccount:{"handle":"maya.w"}']);
   });
 
+  it('refuses what the server would, before a request, and says which part', async () => {
+    const calls: string[] = [];
+    const eleven = ['en', 'fr', 'es', 'pt', 'yo', 'sw', 'ar', 'zh', 'hi', 'de', 'zu'];
+    await expect(makeSaveProfile(repo(calls))(account, { languages: eleven })).rejects.toMatchObject({
+      code: 'invalidDetails',
+      fields: ['languages'],
+    });
+    await expect(makeSaveProfile(repo(calls))(account, { handle: 'a!' })).rejects.toMatchObject({
+      code: 'invalidDetails',
+      fields: ['handle'],
+    });
+    await expect(makeSaveProfile(repo(calls))(account, { interestIds: ['one'] })).rejects.toMatchObject({
+      code: 'invalidDetails',
+      fields: ['interests'],
+    });
+    expect(calls).toEqual([]);
+  });
+
   it('answers a badly formed handle without asking the server', async () => {
     const calls: string[] = [];
     expect(await makeCheckHandle(repo(calls))('a!')).toEqual({ available: false, reason: 'format' });

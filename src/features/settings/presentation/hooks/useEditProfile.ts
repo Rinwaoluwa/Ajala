@@ -10,15 +10,17 @@ import type {
   Account,
   AccountPlace,
   Interest,
+  ProfileEdit,
   ProfilePhoto,
   SocialLinks,
   TravelStyle,
 } from '../../domain/entities/Settings';
-import { isSettingsError } from '../../domain/entities/SettingsError';
+import { isSettingsError, type ProfileField } from '../../domain/entities/SettingsError';
 import {
   BIO_MAX,
   FAVOURITE_DESTINATIONS_MAX,
   INTERESTS_MAX,
+  LANGUAGES_MAX,
   PHOTOS_MAX,
   TRAVEL_STYLES_MAX,
   interestsCountOk,
@@ -32,7 +34,7 @@ import {
   splitDisplayName,
   toggleIn,
 } from '../../domain/rules/settingsRules';
-import { settingsCopy } from '../copy';
+import { settingsCopy, settingsErrors } from '../copy';
 import { settingsKeys } from '../state/settingsQueries';
 import { useSettingsUseCases } from '../state/useSettingsUseCases';
 import { errorCodeOf, useAccountChanged } from './useSettingsData';
@@ -260,6 +262,10 @@ export function useEditProfile(account: Account) {
     mutationFn: () => useCases.saveProfile(account, edit),
     onSuccess: (next) => accountChanged(next),
   });
+  // What the last Save sent. A refusal is about that: once the form moves on from it,
+  // its marks and its message go, rather than sit beside something already put right.
+  const [sent, setSent] = useState<ProfileEdit | null>(null);
+  const refusal = save.isError && sent === edit ? save.error : null;
 
   // A name left as it was is not sent, so it never blocks saving the rest: names saved
   // before the API's character rule (21 Nov) keep whatever they have.
@@ -268,7 +274,14 @@ export function useEditProfile(account: Account) {
   const handleOk = handleStatus === 'unchanged' || handleStatus === 'available' || handleStatus === 'checkFailed';
   // Changed interests must land in the API's 3–8; an untouched empty set is left alone.
   const interestsOk = edit.interestIds === undefined || interestsCountOk(interestIds.length);
-  const saveError = errorCodeOf(save.error);
+  const saveError = errorCodeOf(refusal);
+  // Where the refusal is, in the form's own words: each part named gets its line and a red edge.
+  const refused: readonly ProfileField[] =
+    isSettingsError(refusal) && refusal.code === 'invalidDetails' ? refusal.fields : [];
+  const fieldErrors: Partial<Record<ProfileField, string>> = {};
+  for (const field of refused) fieldErrors[field] = settingsCopy.edit.fieldErrors[field];
+  const plainSaveError =
+    saveError && saveError !== 'handleTaken' && saveError !== 'handleCooldown' ? saveError : null;
 
   return {
     displayName,
@@ -318,7 +331,8 @@ export function useEditProfile(account: Account) {
     interestsOk,
     toggleInterest: (id: string) => setInterestIds((list) => toggleIn(list, id, INTERESTS_MAX)),
     languages,
-    toggleLanguage: (code: string) => setLanguages((list) => toggleIn(list, code)),
+    languagesFull: languages.length >= LANGUAGES_MAX,
+    toggleLanguage: (code: string) => setLanguages((list) => toggleIn(list, code, LANGUAGES_MAX)),
     travelStyles,
     travelStylesFull: travelStyles.length >= TRAVEL_STYLES_MAX,
     toggleTravelStyle: (style: TravelStyle) =>
@@ -363,14 +377,46 @@ export function useEditProfile(account: Account) {
     canSave: hasChanges(edit) && nameOk && handleOk && interestsOk && !save.isPending,
     saving: save.isPending,
     saved: save.isSuccess,
-    saveError: saveError && saveError !== 'handleTaken' && saveError !== 'handleCooldown' ? saveError : null,
+    /**
+     * Why Save was refused, as a line for the foot of the form: the parts to fix by name
+     * when they are known ("Fix Languages spoken to save."), else what went wrong.
+     */
+    saveError: !plainSaveError
+      ? null
+      : refused.length
+        ? settingsCopy.edit.fixToSave(refused.map((field) => settingsCopy.edit.fieldNames[field]))
+        : plainSaveError === 'invalidDetails'
+          ? settingsCopy.edit.saveRefused
+          : settingsErrors[plainSaveError],
+    /** The refused parts of the form, each with what to do about it. */
+    fieldErrors,
+    /** The first refused part, in the form's order, and which Save it was: the screen scrolls to it. */
+    firstRefused: FIELD_ORDER.find((field) => refused.includes(field)) ?? null,
+    refusedAt: refusal ? save.submittedAt : 0,
     /** When the username can change again, only if the server said (it is no longer documented). */
-    cooldownUntil: isSettingsError(save.error) ? save.error.availableAt : null,
-    save: () => save.mutate(),
+    cooldownUntil: isSettingsError(refusal) ? refusal.availableAt : null,
+    save: () => {
+      setSent(edit);
+      save.mutate();
+    },
   };
 }
 
 export type EditProfileViewModel = ReturnType<typeof useEditProfile>;
+
+/** The form's parts from top to bottom, for finding the first one a save was refused over. */
+const FIELD_ORDER: readonly ProfileField[] = [
+  'displayName',
+  'handle',
+  'instagram',
+  'tiktok',
+  'website',
+  'bio',
+  'interests',
+  'languages',
+  'travelStyles',
+  'favourites',
+];
 
 /**
  * One city search field: Google cities (through the use cases), asked once

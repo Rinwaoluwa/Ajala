@@ -350,6 +350,36 @@ describe('SettingsRepository over the API', () => {
     await expect(reauth.deleteAccount(null)).rejects.toMatchObject({ code: 'reauthRequired' });
   });
 
+  it('names the parts of the profile a save was refused over', async () => {
+    const refused = fake(
+      () =>
+        new ApiError({
+          code: 'VALIDATION_FAILED',
+          message: 'Validation failed',
+          status: 400,
+          fieldErrors: [
+            { field: 'extras.languages', message: 'languages must contain no more than 10 elements' },
+            { field: 'extras.socialLinks.website', message: 'website must be a URL address' },
+            { field: 'lastName', message: 'lastName has characters that are not allowed' },
+            { field: 'extras.languages', message: 'each value in languages must be a string' },
+            { field: 'somethingNew', message: 'not on the form' },
+          ],
+        }),
+    );
+    await expect(refused.repo.updateAccount({ languages: ['en'] }, {} as Account)).rejects.toMatchObject({
+      code: 'invalidDetails',
+      // Each part once; a field the form does not show is left out.
+      fields: ['languages', 'website', 'displayName'],
+    });
+
+    // A 400 that names no field still reads as invalid details, with no part to mark.
+    const bare = fake(() => api('VALIDATION_FAILED', 400));
+    await expect(bare.repo.updateAccount({ bio: 'x' }, {} as Account)).rejects.toMatchObject({
+      code: 'invalidDetails',
+      fields: [],
+    });
+  });
+
   it('lists drafts only, and deletes with DELETE /posts/:id', async () => {
     const { repo, calls } = fake((c) =>
       c.method === 'GET'

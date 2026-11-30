@@ -15,6 +15,8 @@ export const DELETE_REASON_MAX = 500;
 export const SOCIAL_LINK_MAX = 200;
 /** `extras.travelStyles` and `extras.favouriteDestinationIds` each take up to 10 (spec §4; an 11th is a 400). */
 export const TRAVEL_STYLES_MAX = 10;
+/** `extras.languages` takes ten at most (the API's 400 says so). */
+export const LANGUAGES_MAX = 10;
 export const FAVOURITE_DESTINATIONS_MAX = 10;
 /** `interestIds` takes 3–8 (spec §4 `UpdateProfileDto`); fewer or more is a 400. */
 export const INTERESTS_MIN = 3;

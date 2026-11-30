@@ -1,4 +1,4 @@
-import { SettingsError } from '../entities/SettingsError';
+import { SettingsError, type ProfileField } from '../entities/SettingsError';
 import type { Account, LinkedProvider, ProfileEdit, ReauthProof, SettingsPatch } from '../entities/Settings';
 import type { SettingsRepository } from '../repositories/SettingsRepository';
 import {
@@ -7,6 +7,7 @@ import {
   FAVOURITE_DESTINATIONS_MAX,
   INTERESTS_MAX,
   INTERESTS_MIN,
+  LANGUAGES_MAX,
   PHOTOS_MAX,
   TRAVEL_STYLES_MAX,
   diffProfile,
@@ -30,16 +31,17 @@ export const makeSaveProfile =
       ...next,
       ...(next.handle !== undefined ? { handle: normaliseHandle(next.handle) } : null),
     });
-    if (edit.handle !== undefined && !isHandleFormatValid(edit.handle))
-      throw new SettingsError('invalidDetails');
-    if (edit.bio && edit.bio.length > BIO_MAX) throw new SettingsError('invalidDetails');
-    if ((edit.travelStyles?.length ?? 0) > TRAVEL_STYLES_MAX) throw new SettingsError('invalidDetails');
-    if ((edit.favouriteDestinationIds?.length ?? 0) > FAVOURITE_DESTINATIONS_MAX)
-      throw new SettingsError('invalidDetails');
+    // Each refusal names its part of the form, so the screen can mark it.
+    const refuse = (field: ProfileField) => new SettingsError('invalidDetails', { fields: [field] });
+    if (edit.handle !== undefined && !isHandleFormatValid(edit.handle)) throw refuse('handle');
+    if (edit.bio && edit.bio.length > BIO_MAX) throw refuse('bio');
+    if ((edit.languages?.length ?? 0) > LANGUAGES_MAX) throw refuse('languages');
+    if ((edit.travelStyles?.length ?? 0) > TRAVEL_STYLES_MAX) throw refuse('travelStyles');
+    if ((edit.favouriteDestinationIds?.length ?? 0) > FAVOURITE_DESTINATIONS_MAX) throw refuse('favourites');
     // The API takes 3–8 interests; an empty set means "leave them alone", not "clear them".
     if (edit.interestIds && edit.interestIds.length === 0) delete edit.interestIds;
     if (edit.interestIds && (edit.interestIds.length < INTERESTS_MIN || edit.interestIds.length > INTERESTS_MAX))
-      throw new SettingsError('invalidDetails');
+      throw refuse('interests');
     if (Object.keys(edit).length === 0) return account;
     return repo.updateAccount(edit, account);
   };

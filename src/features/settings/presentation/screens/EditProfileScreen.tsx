@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Alert, TouchableOpacity, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, TouchableOpacity, View, type ScrollView } from 'react-native';
+import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import {
   Button,
@@ -10,6 +10,7 @@ import {
   EmojiBadge,
   Host,
   icons,
+  LoadingRing,
   NativeIcon,
   NativeSpinner,
   SkeletonBlock,
@@ -30,13 +31,14 @@ import {
   FAVOURITE_DESTINATIONS_MAX,
   HANDLE_MAX,
   INTERESTS_MAX,
+  LANGUAGES_MAX,
   PHOTOS_MAX,
   POPULAR_DESTINATION_SEARCHES,
   TRAVEL_STYLES_MAX,
 } from '../../domain/rules/settingsRules';
 import { LANGUAGES, languageName } from '../../domain/rules/languages';
 import { TRAVEL_STYLES, travelStyleLabel } from '../../domain/rules/travelStyles';
-import type { SettingsErrorCode } from '../../domain/entities/SettingsError';
+import type { ProfileField, SettingsErrorCode } from '../../domain/entities/SettingsError';
 import { LoadFailed } from '../components/LoadFailed';
 import { ProfileChip } from '../components/ProfileChip';
 import { SettingsFrame } from '../components/SettingsFrame';
@@ -55,6 +57,11 @@ import { haptics } from '@shared/feedback/haptics';
  * Interests (3 to 8 of the server's list), each behind "Manage". A city search
  * Google cannot answer says "Place search isn't available right now".
  * Save sends only what changed; leaving with unsaved changes asks first.
+ *
+ * A list of chips shows a loader while it is laid out (`ChipsLoading`), so
+ * opening "Manage" answers at once. A save that is refused says which part to
+ * fix by the Save button, marks that part in red with what to do about it, and
+ * scrolls to it.
  *
  * A read that fails after the account was seen once keeps showing that copy:
  * the failure only shows when there is nothing to draw.
@@ -88,6 +95,26 @@ export function EditProfileScreen({ onBack }: { onBack: () => void }) {
 function EditProfileForm({ account, onBack }: { account: Account; onBack: () => void }) {
   const copy = settingsCopy.edit;
   const vm = useEditProfile(account);
+  const reduceMotion = useReducedMotion();
+
+  // Where each part of the form sits, so a refused save can bring its part into view.
+  const scroll = useRef<ScrollView>(null);
+  const tops = useRef<Partial<Record<ProfileField, number>>>({});
+  const part = (field: ProfileField, children: ReactNode) => (
+    <View
+      onLayout={(e) => {
+        tops.current[field] = e.nativeEvent.layout.y;
+      }}
+    >
+      {children}
+    </View>
+  );
+  const { firstRefused, refusedAt } = vm;
+  useEffect(() => {
+    if (!firstRefused || !refusedAt) return;
+    const y = tops.current[firstRefused];
+    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, y - 8), animated: !reduceMotion });
+  }, [firstRefused, refusedAt, reduceMotion]);
 
   const leave = () => {
     if (!vm.dirty || vm.saved) return onBack();
@@ -102,15 +129,24 @@ function EditProfileForm({ account, onBack }: { account: Account; onBack: () => 
     <SettingsFrame
       title={copy.title}
       onBack={leave}
+      scrollRef={scroll}
       footer={
-        <Button
-          label={copy.save}
-          size="lg"
-          fullWidth
-          disabled={!vm.canSave}
-          loading={vm.saving}
-          onPress={vm.save}
-        />
+        <View style={{ gap: 10 }}>
+          {/* By the button, where it is seen wherever the form is scrolled to. */}
+          {vm.saveError ? (
+            <Text variant="bodySm" tone="destructive" accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {vm.saveError}
+            </Text>
+          ) : null}
+          <Button
+            label={copy.save}
+            size="lg"
+            fullWidth
+            disabled={!vm.canSave}
+            loading={vm.saving}
+            onPress={vm.save}
+          />
+        </View>
       }
     >
       <View style={{ gap: 6 }}>
@@ -140,36 +176,38 @@ function EditProfileForm({ account, onBack }: { account: Account; onBack: () => 
 
       <GallerySection vm={vm} />
 
-      <TextField
-        label={copy.displayName}
-        defaultValue={vm.displayName}
-        onChangeText={vm.setDisplayName}
-        autoCapitalize="words"
-        autoComplete="name"
-        error={vm.nameError}
-      />
-      <UsernameField vm={vm} />
+      {part(
+        'displayName',
+        <TextField
+          label={copy.displayName}
+          defaultValue={vm.displayName}
+          onChangeText={vm.setDisplayName}
+          autoCapitalize="words"
+          autoComplete="name"
+          error={vm.nameError ?? vm.fieldErrors.displayName}
+        />,
+      )}
+      {part('handle', <UsernameField vm={vm} />)}
       <CityPicker vm={vm} />
-      <SocialLinksFields vm={vm} />
-      <TextArea
-        label={copy.bio}
-        placeholder={copy.bioPlaceholder}
-        defaultValue={vm.bio}
-        onChangeText={vm.setBio}
-        maxLength={BIO_MAX}
-        lines={3}
-        helper={`${vm.bio.length}/${BIO_MAX}`}
-      />
-      <InterestsSection vm={vm} />
-      <LanguagesSection vm={vm} />
-      <TravelStyleSection vm={vm} />
-      <FavouritesSection vm={vm} />
+      {part('instagram', <SocialLinksFields vm={vm} />)}
+      {part(
+        'bio',
+        <TextArea
+          label={copy.bio}
+          placeholder={copy.bioPlaceholder}
+          defaultValue={vm.bio}
+          onChangeText={vm.setBio}
+          maxLength={BIO_MAX}
+          lines={3}
+          error={vm.fieldErrors.bio}
+          helper={`${vm.bio.length}/${BIO_MAX}`}
+        />,
+      )}
+      {part('interests', <InterestsSection vm={vm} />)}
+      {part('languages', <LanguagesSection vm={vm} />)}
+      {part('travelStyles', <TravelStyleSection vm={vm} />)}
+      {part('favourites', <FavouritesSection vm={vm} />)}
 
-      {vm.saveError ? (
-        <Text variant="bodySm" tone="destructive" accessibilityLiveRegion="polite">
-          {settingsErrors[vm.saveError]}
-        </Text>
-      ) : null}
       {/* Saved: celebrated with confetti (`SuccessSheet`). */}
       <SuccessSheet
         isPresented={vm.saved}
@@ -213,7 +251,7 @@ function UsernameField({ vm }: { vm: EditProfileViewModel }) {
       autoCorrect={false}
       autoComplete="username"
       maxLength={HANDLE_MAX + 1}
-      error={vm.handleError ? errors[vm.handleError] : null}
+      error={vm.handleError ? errors[vm.handleError] : (vm.fieldErrors.handle ?? null)}
       helper={
         vm.handleStatus === 'checking'
           ? copy.usernameChecking
@@ -396,24 +434,18 @@ function GallerySection({ vm }: { vm: EditProfileViewModel }) {
  */
 function InterestsSection({ vm }: { vm: EditProfileViewModel }) {
   const copy = settingsCopy.edit;
-  const [managing, setManaging] = useState(false);
+  const { managing, listed, open, toggle } = useManaging();
   const chosen = (vm.allInterests ?? []).filter((i) => vm.interestIds.includes(i.id));
   return (
-    <Animated.View style={{ gap: 10 }}>
+    <Section error={vm.fieldErrors.interests}>
       <SectionHeader
         title={copy.interests}
         managing={managing}
-        onToggle={() => setManaging((m) => !m)}
+        onToggle={toggle}
         count={copy.pickedCount(vm.interestIds.length, INTERESTS_MAX)}
       />
       {vm.interestsLoading ? (
-        <SkeletonPulse>
-          <ChipGroup gap={8} rowGap={8}>
-            {[90, 120, 70, 100].map((w, i) => (
-              <SkeletonBlock key={i} width={w} height={36} radius={18} />
-            ))}
-          </ChipGroup>
-        </SkeletonPulse>
+        <ChipsLoading what="interests" />
       ) : vm.interestsFailed && !vm.allInterests ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
           <Text variant="bodySm" tone="muted">
@@ -422,9 +454,8 @@ function InterestsSection({ vm }: { vm: EditProfileViewModel }) {
           <TextLink label={copy.retry} onPress={vm.retryInterests} emphasis="plain" />
         </View>
       ) : managing ? (
-        <Animated.View entering={FadeIn.duration(180)}>
-          <ChipGroup gap={8} rowGap={10}>
-            {(vm.allInterests ?? []).map((interest) => {
+        <ChipGroup key="all" gap={8} rowGap={10} loading={!listed} placeholder={<ChipsLoading what="interests" />}>
+          {(listed ? (vm.allInterests ?? []) : []).map((interest) => {
               const selected = vm.interestIds.includes(interest.id);
               return (
                 <Chip
@@ -437,17 +468,16 @@ function InterestsSection({ vm }: { vm: EditProfileViewModel }) {
                 />
               );
             })}
-          </ChipGroup>
-        </Animated.View>
+        </ChipGroup>
       ) : chosen.length ? (
-        <ChipGroup gap={8} rowGap={10}>
+        <ChipGroup key="chosen" gap={8} rowGap={10} placeholder={<ChipsLoading what="interests" />}>
           {chosen.map((interest) => (
             <Chip
               key={interest.id}
               label={interest.name}
               leading={<EmojiBadge emoji={interest.emoji} />}
               selected={false}
-              onPress={() => setManaging(true)}
+              onPress={open}
             />
           ))}
         </ChipGroup>
@@ -456,12 +486,12 @@ function InterestsSection({ vm }: { vm: EditProfileViewModel }) {
           {copy.noInterests}
         </Text>
       )}
-      {!vm.interestsOk ? (
+      {!vm.interestsOk && !vm.fieldErrors.interests ? (
         <Text variant="bodyXs" tone="destructive" accessibilityLiveRegion="polite">
           {copy.interestsRule}
         </Text>
       ) : null}
-    </Animated.View>
+    </Section>
   );
 }
 
@@ -530,7 +560,9 @@ function CityPicker({ vm }: { vm: EditProfileViewModel }) {
 
 function SocialLinksFields({ vm }: { vm: EditProfileViewModel }) {
   const copy = settingsCopy.edit;
-  const [more, setMore] = useState(Boolean(vm.links.tiktok || vm.links.website));
+  const [opened, setMore] = useState(Boolean(vm.links.tiktok || vm.links.website));
+  // A refused TikTok or website is shown, not left behind "Add More".
+  const more = opened || Boolean(vm.fieldErrors.tiktok || vm.fieldErrors.website);
   return (
     <Animated.View style={{ gap: 12 }}>
       <Text variant="labelXs" tone="muted">
@@ -544,6 +576,7 @@ function SocialLinksFields({ vm }: { vm: EditProfileViewModel }) {
         onChangeText={vm.linkSetters.instagram}
         autoCapitalize="none"
         autoCorrect={false}
+        error={vm.fieldErrors.instagram}
       />
       {more ? (
         <Animated.View entering={FadeIn.duration(200)} style={{ gap: 12 }}>
@@ -554,6 +587,7 @@ function SocialLinksFields({ vm }: { vm: EditProfileViewModel }) {
             onChangeText={vm.linkSetters.tiktok}
             autoCapitalize="none"
             autoCorrect={false}
+            error={vm.fieldErrors.tiktok}
           />
           <TextField
             label={copy.website}
@@ -563,6 +597,7 @@ function SocialLinksFields({ vm }: { vm: EditProfileViewModel }) {
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
+            error={vm.fieldErrors.website}
           />
         </Animated.View>
       ) : (
@@ -570,6 +605,82 @@ function SocialLinksFields({ vm }: { vm: EditProfileViewModel }) {
       )}
     </Animated.View>
   );
+}
+
+/**
+ * A section of chips. When a save was refused over it, it gets a red edge and
+ * the reason under its heading: the same marks a refused text field gets.
+ */
+function Section({ error, children }: { error?: string; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={[
+        { gap: 10 },
+        error ? { borderWidth: 1, borderColor: theme.destructive, borderRadius: 12, padding: 12 } : null,
+      ]}
+    >
+      {children}
+      {error ? (
+        <Text variant="bodyXs" tone="destructive" accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** A chip's height: the loader's line is as tall. */
+const CHIP_HEIGHT = 36;
+
+/**
+ * Shown in a list of chips' place while it is laid out: a ring and what is
+ * coming, on one line as tall as a chip. It holds no room for the rows to
+ * come: an empty box under the ring read as a gap in the page.
+ */
+function ChipsLoading({ what }: { what: keyof typeof settingsCopy.edit.loadingNames }) {
+  const label = settingsCopy.edit.loadingChips(settingsCopy.edit.loadingNames[what]);
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityLiveRegion="polite"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: CHIP_HEIGHT }}
+    >
+      <LoadingRing size={24} accessibilityLabel={label} />
+      <Text variant="bodySm" tone="muted" style={{ flexShrink: 1 }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * "Manage" for a long list of chips. Opening shows the loader in the same
+ * frame as the tap; the list itself (dozens of chips, not instant on a slow
+ * phone) is drawn in the next, `listed`, and takes the loader's place once it
+ * is laid out.
+ *
+ * The whole list and the chosen few are two groups with a `key` each: in one
+ * place in the tree React would hand the list the few's measurements, and it
+ * showed on one line for a moment before finding its rows.
+ */
+function useManaging(onClose?: () => void) {
+  const [managing, setManaging] = useState(false);
+  const [listed, setListed] = useState(false);
+  const open = () => {
+    if (managing) return;
+    setManaging(true);
+    requestAnimationFrame(() => setListed(true));
+  };
+  const toggle = () => {
+    if (!managing) return open();
+    onClose?.();
+    setManaging(false);
+    setListed(false);
+  };
+  return { managing, listed, open, toggle };
 }
 
 /**
@@ -608,27 +719,35 @@ function SectionHeader({
 
 function LanguagesSection({ vm }: { vm: EditProfileViewModel }) {
   const copy = settingsCopy.edit;
-  const [managing, setManaging] = useState(false);
+  const { managing, listed, open, toggle } = useManaging();
   return (
-    <Animated.View style={{ gap: 10 }}>
-      <SectionHeader title={copy.languages} managing={managing} onToggle={() => setManaging((m) => !m)} />
+    <Section error={vm.fieldErrors.languages}>
+      <SectionHeader
+        title={copy.languages}
+        managing={managing}
+        onToggle={toggle}
+        count={copy.pickedCount(vm.languages.length, LANGUAGES_MAX)}
+      />
       {managing ? (
-        <Animated.View entering={FadeIn.duration(180)}>
-          <ChipGroup>
-            {LANGUAGES.map((l) => (
+        <ChipGroup key="all" loading={!listed} placeholder={<ChipsLoading what="languages" />}>
+          {(listed ? LANGUAGES : []).map((l) => {
+            const selected = vm.languages.includes(l.code);
+            return (
               <Chip
                 key={l.code}
                 label={l.name}
-                selected={vm.languages.includes(l.code)}
+                selected={selected}
+                // Ten at most: the server refuses an eleventh.
+                disabled={vm.languagesFull && !selected}
                 onPress={() => vm.toggleLanguage(l.code)}
               />
-            ))}
-          </ChipGroup>
-        </Animated.View>
+            );
+          })}
+        </ChipGroup>
       ) : vm.languages.length ? (
-        <ChipGroup>
+        <ChipGroup key="chosen" placeholder={<ChipsLoading what="languages" />}>
           {vm.languages.map((code) => (
-            <Chip key={code} label={languageName(code)} selected={false} onPress={() => setManaging(true)} />
+            <Chip key={code} label={languageName(code)} selected={false} onPress={open} />
           ))}
         </ChipGroup>
       ) : (
@@ -636,25 +755,24 @@ function LanguagesSection({ vm }: { vm: EditProfileViewModel }) {
           {copy.noLanguages}
         </Text>
       )}
-    </Animated.View>
+    </Section>
   );
 }
 
 function TravelStyleSection({ vm }: { vm: EditProfileViewModel }) {
   const copy = settingsCopy.edit;
-  const [managing, setManaging] = useState(false);
+  const { managing, listed, open, toggle } = useManaging();
   return (
-    <Animated.View style={{ gap: 10 }}>
+    <Section error={vm.fieldErrors.travelStyles}>
       <SectionHeader
         title={copy.travelStyle}
         managing={managing}
-        onToggle={() => setManaging((m) => !m)}
+        onToggle={toggle}
         count={copy.pickedCount(vm.travelStyles.length, TRAVEL_STYLES_MAX)}
       />
       {managing ? (
-        <Animated.View entering={FadeIn.duration(180)}>
-          <ChipGroup>
-            {TRAVEL_STYLES.map((s) => {
+        <ChipGroup key="all" loading={!listed} placeholder={<ChipsLoading what="travelStyles" />}>
+          {(listed ? TRAVEL_STYLES : []).map((s) => {
               const selected = vm.travelStyles.includes(s.value);
               return (
                 <Chip
@@ -666,17 +784,11 @@ function TravelStyleSection({ vm }: { vm: EditProfileViewModel }) {
                 />
               );
             })}
-          </ChipGroup>
-        </Animated.View>
+        </ChipGroup>
       ) : vm.travelStyles.length ? (
-        <ChipGroup>
+        <ChipGroup key="chosen" placeholder={<ChipsLoading what="travelStyles" />}>
           {vm.travelStyles.map((style) => (
-            <Chip
-              key={style}
-              label={travelStyleLabel(style)}
-              selected={false}
-              onPress={() => setManaging(true)}
-            />
+            <Chip key={style} label={travelStyleLabel(style)} selected={false} onPress={open} />
           ))}
         </ChipGroup>
       ) : (
@@ -684,7 +796,7 @@ function TravelStyleSection({ vm }: { vm: EditProfileViewModel }) {
           {copy.noTravelStyles}
         </Text>
       )}
-    </Animated.View>
+    </Section>
   );
 }
 
@@ -698,19 +810,15 @@ function TravelStyleSection({ vm }: { vm: EditProfileViewModel }) {
 function FavouritesSection({ vm }: { vm: EditProfileViewModel }) {
   const theme = useTheme();
   const copy = settingsCopy.edit;
-  const [managing, setManaging] = useState(false);
+  const { managing, open, toggle: toggleManaging } = useManaging(vm.closeDestinations);
   const chosen = (c: AccountPlace) => vm.favourites.some((f) => f.placeId === c.placeId);
   const chosenNames = new Set(vm.favourites.map((f) => f.name.toLowerCase()));
   const quickSearches = vm.favouritesFull
     ? []
     : POPULAR_DESTINATION_SEARCHES.filter((name) => !chosenNames.has(name.toLowerCase()));
-  const toggleManaging = () => {
-    if (managing) vm.closeDestinations();
-    setManaging((m) => !m);
-  };
 
   return (
-    <Animated.View style={{ gap: 10 }}>
+    <Section error={vm.fieldErrors.favourites}>
       <SectionHeader
         title={copy.favouriteLocations}
         managing={managing}
@@ -718,13 +826,13 @@ function FavouritesSection({ vm }: { vm: EditProfileViewModel }) {
         count={copy.pickedCount(vm.favourites.length, FAVOURITE_DESTINATIONS_MAX)}
       />
       {vm.favourites.length ? (
-        <ChipGroup>
+        <ChipGroup placeholder={<ChipsLoading what="favourites" />}>
           {vm.favourites.map((c) => (
             <Chip
               key={c.placeId}
               label={c.name}
               selected={managing}
-              onPress={() => (managing ? vm.toggleFavourite(c) : setManaging(true))}
+              onPress={() => (managing ? vm.toggleFavourite(c) : open())}
             />
           ))}
         </ChipGroup>
@@ -816,7 +924,7 @@ function FavouritesSection({ vm }: { vm: EditProfileViewModel }) {
           ) : null}
         </Animated.View>
       ) : null}
-    </Animated.View>
+    </Section>
   );
 }
 

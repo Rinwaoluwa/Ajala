@@ -14,7 +14,7 @@ import type {
   Session,
   UserSettings,
 } from '../../domain/entities/Settings';
-import { SettingsError, type SettingsErrorCode } from '../../domain/entities/SettingsError';
+import { SettingsError, type ProfileField, type SettingsErrorCode } from '../../domain/entities/SettingsError';
 import { isTravelStyle } from '../../domain/rules/travelStyles';
 import type {
   DataExportDto,
@@ -227,5 +227,27 @@ export function toSettingsError(e: unknown, context?: ErrorContext): SettingsErr
 
   // No longer documented with HANDLE_COOLDOWN; used only when the server still sends it.
   const availableAt = typeof e.details?.availableAt === 'string' ? e.details.availableAt : null;
-  return new SettingsError(code ?? 'unknown', { message: e.message, availableAt });
+  // Which parts of the profile a 400 was about ("extras.languages"), for the screen to mark.
+  const fields = [...new Set(e.fieldErrors.map((f) => profileFieldOf(f.field)).filter((f) => f !== null))];
+  return new SettingsError(code ?? 'unknown', { message: e.message, availableAt, fields });
 }
+
+/**
+ * The part of Edit profile a refused field belongs to, from the path the API
+ * names it by (`firstName`, `extras.languages`, `extras.socialLinks.website`,
+ * `interestIds[2]`). Null for a field the form does not show.
+ */
+const FIELD_PATHS: readonly (readonly [RegExp, ProfileField])[] = [
+  [/^(firstName|lastName)\b/, 'displayName'],
+  [/^handle\b/, 'handle'],
+  [/^bio\b/, 'bio'],
+  [/^interestIds\b/, 'interests'],
+  [/\binstagram\b/, 'instagram'],
+  [/\btiktok\b/, 'tiktok'],
+  [/\bwebsite\b/, 'website'],
+  [/\blanguages\b/, 'languages'],
+  [/\btravelStyles\b/, 'travelStyles'],
+  [/\bfavouriteDestinationIds\b/, 'favourites'],
+];
+export const profileFieldOf = (path: string): ProfileField | null =>
+  FIELD_PATHS.find(([pattern]) => pattern.test(path))?.[1] ?? null;
