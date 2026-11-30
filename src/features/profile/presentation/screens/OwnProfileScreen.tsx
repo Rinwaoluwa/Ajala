@@ -14,8 +14,7 @@ import {
   Text,
   VectorIcon,
   icons,
-  tabBarMinimize,
-  useMinimizeTabBarOnScroll,
+  useReportListScroll,
   useOnSignal,
 } from '@shared/components';
 import { useTheme } from '@shared/hooks/useTheme';
@@ -68,12 +67,11 @@ export function OwnProfileScreen(props: OwnProfileScreenProps) {
   const theme = useTheme();
   const scheme = useAppColorScheme();
   const insets = useSafeAreaInsets();
-  // Scrolling down the profile shrinks the tab bar out of the way; back up brings it back.
-  const minimizeOnScroll = useMinimizeTabBarOnScroll();
+  // The page says when it scrolls: the page beside this one is not drawn ahead in the middle of it.
+  const listScroll = useReportListScroll();
   const page = useRef<ScrollView>(null);
   // The Profile tab tapped while on Profile: back to the top of the page.
   useOnSignal(props.toTopSignal, () => {
-    tabBarMinimize.set(false);
     page.current?.scrollTo({ y: 0, animated: true });
   });
   const vm = useOwnProfile();
@@ -158,7 +156,7 @@ export function OwnProfileScreen(props: OwnProfileScreenProps) {
       </View>
       <ScrollView
         ref={page}
-        {...minimizeOnScroll}
+        {...listScroll}
         // Android draws scrolled content past the edges unless told to clip, over the header above.
         style={{ flex: 1, overflow: 'hidden' }}
         contentContainerStyle={{

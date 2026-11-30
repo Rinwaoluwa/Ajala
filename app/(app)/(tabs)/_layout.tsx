@@ -75,8 +75,6 @@ const TABS: readonly TabItem[] = [
 ];
 /** Pages where a sideways drag is the screen's own (the map): a swipe starts only from their edges. */
 const SWIPE_FROM_EDGES: readonly string[] = ['explore'];
-/** Pages whose own floating controls take the corner the "+" would. */
-const NO_CREATE: readonly string[] = ['explore'];
 /** How long a page has been settled, and its lists still, before a page beside it is drawn ahead. */
 const QUIET_MS = 1000;
 
@@ -251,7 +249,7 @@ function TabPages({
           onSelect={(key) =>
             key === frontName ? tabReselected(key) : goTo(routes.findIndex((route) => route.name === key))
           }
-          onCreate={NO_CREATE.includes(current) ? undefined : () => setCreating(true)}
+          onCreate={() => setCreating(true)}
           createLabel="Create something"
         />
       </SwipePager>

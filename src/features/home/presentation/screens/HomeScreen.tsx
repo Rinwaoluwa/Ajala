@@ -22,9 +22,8 @@ import {
   Text,
   Toast,
   useListEntrance,
-  tabBarMinimize,
   tabBarTop,
-  useMinimizeTabBarOnScroll,
+  useReportListScroll,
   useOnSignal,
   type MediaFrame,
 } from '@shared/components';
@@ -74,9 +73,8 @@ import { travelMemory } from '../state/travelMemory';
  * not an error: the list asks to turn location on, or to choose a place
  * (Travel). There is no home-city fallback any more.
  *
- * The list leaves room at its foot for the floating tab bar, and tells it how
- * the feed is scrolling: down the page the bar shrinks to its round button, back
- * up it returns (`useMinimizeTabBarOnScroll`).
+ * The list leaves room at its foot for the floating tab bar, which stays as it
+ * is while the feed scrolls.
  *
  * Each post's Join goes through "Before you RSVP" the first time on this
  * phone (the explore feature's notice, shared here); after that it joins at once.
@@ -84,8 +82,7 @@ import { travelMemory } from '../state/travelMemory';
 
 /**
  * Between the last post and the tab bar's top edge: the feed ends just above the bar,
- * not a blank band above it (the "+" floats over the last post's corner, as it does
- * over every other post).
+ * not a blank band above it.
  */
 const END_GAP = 6;
 /** "Link copied" sits this far above the bar, clear of it. */
@@ -190,24 +187,23 @@ export function HomeScreen({
   useEffect(() => () => travelMemory.reset(), []);
   const barTop = tabBarTop(insets.bottom);
   const bottom = barTop + END_GAP;
-  // Scrolling down the feed shrinks the tab bar out of the way; back up brings it back.
-  const minimizeOnScroll = useMinimizeTabBarOnScroll();
+  // The feed says when it scrolls: the page beside this one is not drawn ahead in the middle of it.
+  const listScroll = useReportListScroll();
   const reduceMotion = useReducedMotion();
   const list = useRef<FlatList<Row>>(null);
   // How far down the feed is, for the tab's second tap: top, or already there.
   const scrolledTo = useRef(0);
-  const { onScroll: reportScroll, scrollEventThrottle } = minimizeOnScroll;
+  const { onScroll: reportScroll, scrollEventThrottle } = listScroll;
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       scrolledTo.current = e.nativeEvent.contentOffset.y;
-      reportScroll(e);
+      reportScroll();
     },
     [reportScroll],
   );
   // The Home tab tapped while on Home: to the top of the feed, where the latest post is. Already
   // at the top, it asks for anything newer (as pulling down does).
   useOnSignal(toTopSignal, () => {
-    tabBarMinimize.set(false);
     if (scrolledTo.current > 4) {
       list.current?.scrollToOffset({ offset: 0, animated: !reduceMotion });
       return;

@@ -99,7 +99,7 @@ export {
   type FloatingTabBarProps,
   type TabItem,
 } from './navigation/FloatingTabBar';
-export { lastListScrollAt, tabBarMinimize, useMinimizeTabBarOnScroll } from './navigation/tabBarMinimize';
+export { lastListScrollAt, useReportListScroll } from './navigation/listScroll';
 export { tabReselected, useOnSignal, useTabReselects } from './navigation/tabReselect';
 export { SwipePager, type SwipePage, type SwipePagerProps } from './navigation/SwipePager';
 export { PageSwipeZones } from './navigation/PageSwipeZones';

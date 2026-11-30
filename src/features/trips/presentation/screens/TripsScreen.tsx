@@ -15,9 +15,8 @@ import {
   Text,
   VectorIcon,
   enterRise,
-  tabBarMinimize,
   useListEntrance,
-  useMinimizeTabBarOnScroll,
+  useReportListScroll,
   useOnSignal,
 } from '@shared/components';
 import { haptics } from '@shared/feedback/haptics';
@@ -84,12 +83,11 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
   const [tab, setTab] = useState<TripsTab>('upcoming');
   const list = useTripList(tab);
   const bottom = TAB_BAR_CLEARANCE + insets.bottom;
-  // Scrolling down a list shrinks the tab bar out of the way; back up brings it back.
-  const minimizeOnScroll = useMinimizeTabBarOnScroll();
+  // A list says when it scrolls: the page beside this one is not drawn ahead in the middle of it.
+  const listScroll = useReportListScroll();
   const trips = useRef<FlatList<(typeof list.items)[number]>>(null);
   // The Trips tab tapped while on Trips: back to the top of the list.
   useOnSignal(toTopSignal, () => {
-    tabBarMinimize.set(false);
     trips.current?.scrollToOffset({ offset: 0, animated: true });
   });
   // The first cards rise in once per tab, never again as the list re-mounts rows.
@@ -215,7 +213,7 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
       ) : (
         <FlatList
           ref={trips}
-          {...minimizeOnScroll}
+          {...listScroll}
           key={tab}
           data={list.items}
           keyExtractor={(t) => t.id}

@@ -1,5 +1,7 @@
 # The tab bar: motion study
 
+> **26 Nov 2026: partly retired.** Product took out the shrink on scroll and moved the "+" into the middle of the bar (Home, Explore, +, Trips, Profile). Sections 2 and 3 below, and what they say about the "+", describe motion the app no longer has. Section 1 (the bar at rest) and the tab change still hold. The component is `src/shared/components/navigation/FloatingTabBar.tsx`.
+
 **Source:** a screen recording that was in `assets/` on 22 Nov 2026 (`ScreenRecording_11-21-2026 00-23-51_1.MP4`; it has since been taken out of the folder, so it is not in the repo) (25.1 s, 828 × 1792 px, 60 frames a second, 2 px per point; a 414 × 896 pt phone). A feed is scrolled down and up, the shrunken bar is pressed and held, three tabs are chosen by tap and by dragging across the bar, and a second screen is scrolled.
 
 **How it was studied:** the bar's region of all 1,436 frames was cut out, and every change (shrink, grow, press, tab change) was read frame by frame, measuring the capsule's edges in each. Numbers are in points unless they say px. A frame is 16.7 ms.
