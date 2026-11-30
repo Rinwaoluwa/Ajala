@@ -32,8 +32,9 @@ const Pages = Animated.createAnimatedComponent(GestureScrollView);
  *     strip three times as wide as tall). The photo covers it; a tap opens it
  *     whole.
  *   - More than one photo, and they are pages swiped between: the platform's
- *     own paging scroller, so the feel under the finger and the rubber band at
- *     either end are the system's.
+ *     own paging scroller, so the feel under the finger is the system's. It
+ *     stops dead at the first and last photo (no rubber band): pulled past
+ *     them, the empty strip behind showed (product, 30 Nov).
  *   - Dots at the foot say which is in front: the front one solid, the rest
  *     rings. They follow the scroll itself, on the UI thread, filling as a
  *     photo comes in. "1/4" at the foot's right counts them.
@@ -126,6 +127,9 @@ function CardPhotosComponent({ images, width: hint, onOpen, label, blurred = fal
         <Pages
           horizontal
           pagingEnabled
+          // No rubber band past the first or last photo: it showed the empty strip behind them.
+          bounces={false}
+          overScrollMode="never"
           showsHorizontalScrollIndicator={false}
           onScroll={onScroll}
           scrollEventThrottle={16}
