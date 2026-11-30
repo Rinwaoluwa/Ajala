@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 
-import { PostListCardSkeleton, SkeletonPulse } from '@shared/components';
-import { SCREEN_GUTTER } from '@shared/theme';
+import { POST_CARD_INSET, PostListCardSkeleton, SkeletonPulse } from '@shared/components';
 
 /**
  * The feed while its first page loads: two cards in outline, each laid out as a
@@ -10,7 +9,7 @@ import { SCREEN_GUTTER } from '@shared/theme';
  * photo is.
  */
 export function FeedSkeleton() {
-  const place = { marginHorizontal: SCREEN_GUTTER, marginTop: 16 };
+  const place = { marginHorizontal: POST_CARD_INSET, marginTop: 16 };
   return (
     <SkeletonPulse label="Loading the feed">
       <View>

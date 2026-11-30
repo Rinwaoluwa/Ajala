@@ -40,6 +40,11 @@ export const homeCopy = {
     comments: (n: number) => (n === 1 ? '1 comment' : `${n} comments`),
     save: 'Save',
     saved: 'Saved',
+    share: 'Share post',
+    // The words that go with a shared link; the link itself is added once (`shareLink`).
+    shareText: (title: string) => `${title} on Ajala`,
+    message: (name: string) => `Message ${name}`,
+    postedBy: (name: string) => `Posted by ${name}. Opens their profile`,
     menu: {
       hide: 'Hide post',
       hideHint: 'Remove this post from your feed',

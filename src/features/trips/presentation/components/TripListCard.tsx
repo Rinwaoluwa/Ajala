@@ -3,6 +3,7 @@ import { TouchableOpacity, View, useWindowDimensions } from 'react-native';
 
 import {
   CardPhotos,
+  POST_CARD_INSET,
   PostListCard,
   Tag,
   Text,
@@ -10,7 +11,6 @@ import {
   formatClock,
   type TagTone,
 } from '@shared/components';
-import { SCREEN_GUTTER } from '@shared/theme';
 
 import type { TripCard } from '../../domain/entities/Trip';
 import { tripsCopy } from '../copy';
@@ -79,8 +79,8 @@ function TripListCardComponent({ trip, onOpen }: { trip: TripCard; onOpen: () =>
         trip.images.length > 0 ? (
           <CardPhotos
             images={trip.images}
-            // The list is the screen less its margins, and the card its own hairline each side.
-            width={screen - SCREEN_GUTTER * 2 - 2}
+            // The list is the screen less its small margins, and the card its own hairline each side.
+            width={screen - POST_CARD_INSET * 2 - 2}
             onOpen={onOpen}
             label={trip.title}
           />

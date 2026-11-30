@@ -9,6 +9,7 @@ import {
   LoadingRing,
   NoteCard,
   PillTabs,
+  POST_CARD_INSET,
   PostListCardSkeleton,
   Screen,
   SkeletonPulse,
@@ -59,6 +60,8 @@ import { useTripList } from '../hooks/useTripList';
 const TAB_BAR_CLEARANCE = 120;
 /** Between one card and the next, and between the pills' hairline and the first: Home's. */
 const CARD_GAP = 16;
+/** The screen's margin, less the small one the list already has. */
+const REST_OF_GUTTER = SCREEN_GUTTER - POST_CARD_INSET;
 /**
  * An empty list that has a note under its message (Requests, Past): the two as
  * one block, in the middle of the space between the pills and the tab bar, as
@@ -67,7 +70,15 @@ const CARD_GAP = 16;
  * keeps its own height: it would otherwise grow to fill the space and push the
  * note to the foot.
  */
-const EMPTY_WITH_NOTE = { flexGrow: 1, justifyContent: 'center', gap: 8 } as const;
+const EMPTY_WITH_NOTE = { flexGrow: 1, justifyContent: 'center', gap: 8, paddingHorizontal: REST_OF_GUTTER } as const;
+/**
+ * The list has only a small margin at its sides, since its cards are nearly as wide as the
+ * screen: what is not a card (an empty list's message, the note under a list) is set in by the
+ * rest of the screen's own margin.
+ */
+const SET_IN = { paddingHorizontal: REST_OF_GUTTER } as const;
+/** An empty list with its message alone: in the middle of the space, set in at the sides. */
+const EMPTY_ALONE = { flexGrow: 1, paddingHorizontal: REST_OF_GUTTER } as const;
 
 export type TripsScreenProps = {
   onOpenTrip: (id: string) => void;
@@ -113,34 +124,36 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
     />
   );
   // The note under each list once it has cards; an empty list carries it in its empty state.
-  const footerNote =
-    list.items.length === 0 ? null : tab === 'past' ? passportNote : tab === 'requests' ? waitingNote : null;
+  const note = list.items.length === 0 ? null : tab === 'past' ? passportNote : tab === 'requests' ? waitingNote : null;
+  const footerNote = note ? <View style={SET_IN}>{note}</View> : null;
 
   const empty =
     tab === 'upcoming' ? (
-      <EmptyState icon="airplane-outline"
-        art={
-          <View
-            style={{
-              width: 112,
-              height: 112,
-              borderRadius: 24,
-              backgroundColor: theme.selectedFill,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <VectorIcon name="compass" size={52} color={theme.selectedForeground} />
-          </View>
-        }
-        title={tripsCopy.empty.upcoming.title}
-        body={tripsCopy.empty.upcoming.body}
-        action={{
-          label: tripsCopy.empty.upcoming.action,
-          onPress: onExplore,
-          variant: 'cta',
-        }}
-      />
+      <View style={EMPTY_ALONE}>
+        <EmptyState icon="airplane-outline"
+          art={
+            <View
+              style={{
+                width: 112,
+                height: 112,
+                borderRadius: 24,
+                backgroundColor: theme.selectedFill,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <VectorIcon name="compass" size={52} color={theme.selectedForeground} />
+            </View>
+          }
+          title={tripsCopy.empty.upcoming.title}
+          body={tripsCopy.empty.upcoming.body}
+          action={{
+            label: tripsCopy.empty.upcoming.action,
+            onPress: onExplore,
+            variant: 'cta',
+          }}
+        />
+      </View>
     ) : tab === 'requests' ? (
       <View style={EMPTY_WITH_NOTE}>
         <View>
@@ -153,7 +166,9 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
         <Animated.View entering={enterRise(80)}>{waitingNote}</Animated.View>
       </View>
     ) : tab === 'mine' ? (
-      <EmptyState icon="create-outline" title={tripsCopy.empty.mine.title} body={tripsCopy.empty.mine.body} />
+      <View style={EMPTY_ALONE}>
+        <EmptyState icon="create-outline" title={tripsCopy.empty.mine.title} body={tripsCopy.empty.mine.body} />
+      </View>
     ) : (
       <View style={EMPTY_WITH_NOTE}>
         <View>
@@ -185,7 +200,7 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
         <ScrollView
           scrollEnabled={false}
           contentContainerStyle={{
-            paddingHorizontal: SCREEN_GUTTER,
+            paddingHorizontal: POST_CARD_INSET,
             paddingTop: CARD_GAP,
             paddingBottom: bottom,
           }}
@@ -219,7 +234,7 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
           keyExtractor={(t) => t.id}
           renderItem={renderItem}
           contentContainerStyle={{
-            paddingHorizontal: SCREEN_GUTTER,
+            paddingHorizontal: POST_CARD_INSET,
             paddingTop: CARD_GAP,
             paddingBottom: bottom,
             gap: CARD_GAP,

@@ -3,9 +3,17 @@ import { memo, useCallback, useMemo } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
 import { useCardCommentCount } from '@features/home';
-import { CardPhotos, JoinPill, PostCardActions, PostListCard, Text, type MediaFrame } from '@shared/components';
+import {
+  CardPhotos,
+  JoinPill,
+  POST_CARD_INSET,
+  PostCardActions,
+  PostHost,
+  PostListCard,
+  Text,
+  type MediaFrame,
+} from '@shared/components';
 import { useTheme } from '@shared/hooks/useTheme';
-import { SCREEN_GUTTER } from '@shared/theme';
 
 import type { ProfileActivity } from '../../domain/entities/PublicProfile';
 import { profileViewCopy } from '../profileViewCopy';
@@ -40,6 +48,11 @@ export type SavedPostCardProps = {
   /** Opens the post, or the paywall for a locked one. */
   onPress: (activity: ProfileActivity) => void;
   onOpenComments: (activity: ProfileActivity) => void;
+  /** Whoever posted it, tapped: their profile. */
+  onOpenHost: (activity: ProfileActivity) => void;
+  onShare: (activity: ProfileActivity) => void;
+  /** A chat with whoever posted it. */
+  onMessage: (activity: ProfileActivity) => void;
   onOpenPhoto: (activity: ProfileActivity, index: number, from: MediaFrame) => void;
   /** Asked before a first RSVP; resolve true to go ahead. */
   onBeforeRsvp: () => Promise<boolean>;
@@ -50,6 +63,9 @@ function SavedPostCardComponent({
   mine,
   onPress,
   onOpenComments,
+  onOpenHost,
+  onShare,
+  onMessage,
   onOpenPhoto,
   onBeforeRsvp,
 }: SavedPostCardProps) {
@@ -76,12 +92,20 @@ function SavedPostCardComponent({
       placeName={activity.placeName ?? activity.locality?.label ?? null}
       localityLabel={activity.locality?.label ?? null}
       onPress={open}
+      host={
+        <PostHost
+          name={activity.host.name}
+          avatarUrl={activity.host.avatarUrl}
+          onPress={() => onOpenHost(activity)}
+          accessibilityLabel={copy.postedBy(activity.host.name)}
+        />
+      }
       photos={
         photos.length > 0 ? (
           <CardPhotos
             images={photos}
-            // The list is the screen less its margins, and the card its own hairline each side.
-            width={screen - SCREEN_GUTTER * 2 - 2}
+            // The list is the screen less its small margins, and the card its own hairline each side.
+            width={screen - POST_CARD_INSET * 2 - 2}
             onOpen={openPhoto}
             label={activity.title}
             blurred={locked !== null}
@@ -114,7 +138,10 @@ function SavedPostCardComponent({
           commentCount={commentCount}
           // A locked post's comments are behind the paywall with the rest of it.
           onOpenComments={() => (locked ? onPress(activity) : onOpenComments(activity))}
-          labels={copy.actions}
+          // A locked post is not this reader's to pass on; and nobody messages themselves.
+          onShare={locked ? undefined : () => onShare(activity)}
+          onMessage={mine ? undefined : () => onMessage(activity)}
+          labels={mine ? copy.actions : { ...copy.actions, message: copy.message(activity.host.name) }}
           canSave={locked === null}
         />
       }

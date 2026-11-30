@@ -163,7 +163,12 @@ export const profileViewCopy = {
       comments: (n: number) => (n === 1 ? '1 comment' : `${n} comments`),
       save: 'Save',
       saved: 'Saved. Remove from saved',
+      share: 'Share post',
     },
+    // The words that go with a shared link; the link itself is added once (`shareLink`).
+    shareText: (title: string) => `${title} on Ajala`,
+    message: (name: string) => `Message ${name}`,
+    postedBy: (name: string) => `Posted by ${name}. Opens their profile`,
   },
   badges: {
     title: 'Achievements',

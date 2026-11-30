@@ -6,7 +6,7 @@ import { useFontScale } from '@shared/hooks/useFontScale';
 import { useLocalMoney } from '@shared/hooks/useLocalMoney';
 import { useTheme } from '@shared/hooks/useTheme';
 import { formatMinor } from '@shared/money';
-import { textStyles } from '@shared/theme';
+import { fontFamily, textStyles } from '@shared/theme';
 import { useTypeColors, type TypeColorKey } from '@shared/theme/postTypeColors';
 
 import { SkeletonBlock } from '../feedback/Skeleton';
@@ -24,13 +24,24 @@ import { formatCardDay, formatClock } from './formatPost';
  * costs, when and where. The host's words are on the post's page, a tap away,
  * and not here.
  *
- * From the top: its photos when it has any (`photos`, a `CardPhotos`), the
- * type's tag in the type's own colour, the title, the price when it has one,
+ * From the top: its photos when it has any (`photos`, a `CardPhotos`), who
+ * posted it when the list says (`host`, a `PostHost`: product, 30 Nov) with
+ * the type's tag straight after their name (over the title when there is no
+ * host), the tag being in the type's own colour, the title, the price when it has one,
  * then when and where side by side with one action at the end of the line
  * (`action`, Join). A card may close with a row of its own under a hairline
- * (`footer`: the feed's Comment and Save) and carry something at its top
- * right, level with the tag (`corner`: the feed's menu). With no photos it is
+ * (`footer`: the feed's Comment, Share, Message and Save) and carry something
+ * at its top right, level with the host, or with the tag when there is none
+ * (`corner`: the feed's menu). With no photos it is
  * the same card without its head.
+ *
+ * The price is set heavy (the heading face at its boldest), so it is the first
+ * thing found on the card after the title (product, 26 Nov).
+ *
+ * In a list that fills the screen (Home, Saved, Trips) the card is nearly as
+ * wide as the screen: set in by `POST_CARD_INSET` each side, a small margin
+ * that keeps its round corners and its edge clear of the screen's (product, 26
+ * Nov: the screen's usual margin made it narrow, and none at all too wide).
  *
  * The price is the post's own, in its own currency ("₦5,000"). Read somewhere
  * that uses another, about what it comes to there follows it, quieter
@@ -78,6 +89,8 @@ export type PostListCardProps = {
   onPress: () => void;
   /** At the head of the card: its photos. */
   photos?: ReactNode;
+  /** Who posted it (`PostHost`), with the type's tag after their name. It keeps its own press. */
+  host?: ReactNode;
   /** At the end of the when-and-where line. */
   action?: ReactNode;
   /** At the top right, level with the type's tag. */
@@ -90,6 +103,8 @@ export type PostListCardProps = {
 
 /** The corners of the app's list cards (the Explore list's photo cards have the same). */
 const RADIUS = 14;
+/** How far a card sits from each side of the screen, in a list that fills it. */
+export const POST_CARD_INSET = 8;
 const PADDING = 16;
 const ICON = 18;
 /** Between a glyph and its lines. */
@@ -100,6 +115,8 @@ const FACTS_GAP = 12;
 const PLACE_LETTERS = 8;
 /** How far the title grows with the text size (`Text`, `headingSm`): the price under it grows no further. */
 const TITLE_MAX_SCALE = 1.5;
+/** The price: the title's size in the heading face's heaviest weight, so it is found at a glance. */
+const PRICE = { fontFamily: fontFamily.heading.extrabold, fontWeight: undefined } as const;
 
 /**
  * How wide `count` letters of a fact's first line run, generously: 0.6 em each
@@ -118,6 +135,7 @@ function PostListCardComponent({
   localityLabel,
   onPress,
   photos,
+  host,
   action,
   corner,
   footer,
@@ -163,6 +181,23 @@ function PostListCardComponent({
   const stacked = lineWidth !== null && lineWidth < factsNeed;
   const hasFacts = Boolean(day || place);
 
+  // The type's tag: beside the host's name when the card says who posted it, else over the title.
+  const tag = (
+    <View
+      style={{
+        flexShrink: 0,
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        backgroundColor: colors.tag,
+      }}
+    >
+      <Text variant="labelXs" numberOfLines={1} style={{ color: colors.softLabel }}>
+        {typeLabel}
+      </Text>
+    </View>
+  );
+
   return (
     <Animated.View
       // One native view, never flattened away: a route's zoom link (`Link.AppleZoom`) takes a
@@ -186,27 +221,23 @@ function PostListCardComponent({
         {/* What can be pressed is side by side for a screen reader: the post, then its action,
             and the corner and the foot. None is inside the post's own button, where it could
             not be reached. */}
-        <View>
+        <View style={host ? { gap: 10 } : null}>
+          {host ? (
+            // Who posted it, and the type's tag straight after the name (product, 30 Nov: on a
+            // line of its own it left a band of empty card). The name gives way, not the tag;
+            // the corner's width is kept clear at the right.
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: corner ? 36 : 0 }}>
+              <View style={{ flexShrink: 1 }}>{host}</View>
+              {tag}
+            </View>
+          ) : null}
           <Pressable
             {...press}
             accessibilityRole="button"
             accessibilityLabel={[typeLabel, title, cost, costHere, day, time, place, under].filter(Boolean).join(', ')}
             style={{ gap: 6 }}
           >
-            <View
-              style={{
-                alignSelf: 'flex-start',
-                borderRadius: 999,
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                marginBottom: 4,
-                backgroundColor: colors.tag,
-              }}
-            >
-              <Text variant="labelXs" style={{ color: colors.softLabel }}>
-                {typeLabel}
-              </Text>
-            </View>
+            {host ? null : <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>{tag}</View>}
             <Text variant="headingSm" numberOfLines={2}>
               {title}
             </Text>
@@ -215,7 +246,7 @@ function PostListCardComponent({
               // grows past what the title above may (a small heading stops at half again), or at
               // the largest text sizes the price would be the biggest thing on the card.
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}>
-                <Text variant="labelMd" maxFontSizeMultiplier={TITLE_MAX_SCALE}>
+                <Text variant="headingSm" maxFontSizeMultiplier={TITLE_MAX_SCALE} style={PRICE}>
                   {cost}
                 </Text>
                 {costHere ? (
@@ -227,8 +258,9 @@ function PostListCardComponent({
             ) : null}
           </Pressable>
           {corner ? (
-            // Level with the tag, clear of the title under it. Over the button, so it takes its own touch.
-            <View style={{ position: 'absolute', top: -6, right: -8 }}>{corner}</View>
+            // Level with the host (or the tag, with none), clear of the title under it. Over the
+            // button, so it takes its own touch.
+            <View style={{ position: 'absolute', top: host ? -2 : -6, right: -8 }}>{corner}</View>
           ) : null}
         </View>
 

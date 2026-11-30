@@ -102,6 +102,10 @@ export type HomeScreenProps = {
   onOpenPost: (post: PostCard) => void;
   /** A post's comment button: the post, opened at its comments. Without it, the post simply opens. */
   onOpenComments?: (post: PostCard) => void;
+  /** Whoever posted a post, tapped on its card: their profile. */
+  onOpenHost: (post: PostCard) => void;
+  /** A card's Message: a chat with whoever posted it. */
+  onMessageHost: (post: PostCard) => void;
   onNotifications: () => void;
   /** Unread notifications, for the bell's badge (the route reads it from the notifications feature). */
   unreadCount?: number;
@@ -148,6 +152,8 @@ export function HomeScreen({
   onChooseCity,
   onOpenPost,
   onOpenComments,
+  onOpenHost,
+  onMessageHost,
   onNotifications,
   unreadCount,
   onMessages,
@@ -267,10 +273,12 @@ export function HomeScreen({
 
   // The route hands new functions in on every render. Held here, so the posts keep the
   // same handlers and only redraw when their own post changes.
-  const handlers = useRef({ onOpenPost, onOpenComments, linkCard });
+  const handlers = useRef({ onOpenPost, onOpenComments, onOpenHost, onMessageHost, linkCard });
   useEffect(() => {
-    handlers.current = { onOpenPost, onOpenComments, linkCard };
-  }, [onOpenPost, onOpenComments, linkCard]);
+    handlers.current = { onOpenPost, onOpenComments, onOpenHost, onMessageHost, linkCard };
+  }, [onOpenPost, onOpenComments, onOpenHost, onMessageHost, linkCard]);
+  const openHost = useCallback((post: PostCard) => handlers.current.onOpenHost(post), []);
+  const messageHost = useCallback((post: PostCard) => handlers.current.onMessageHost(post), []);
   const openPost = useCallback((post: PostCard) => handlers.current.onOpenPost(post), []);
   const openComments = useCallback(
     (post: PostCard) => (handlers.current.onOpenComments ?? handlers.current.onOpenPost)(post),
@@ -306,6 +314,10 @@ export function HomeScreen({
     const timer = setTimeout(() => setToast(false), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
+  // A card's Share: the post's link, with a line about it, in the system's share sheet.
+  const sharePost = useCallback((post: PostCard) => {
+    shareLink(homeCopy.post.shareText(post.title), `${LINKS_ORIGIN}/posts/${encodeURIComponent(post.id)}`);
+  }, []);
   const copyLink = useCallback(async (post: PostCard) => {
     const link = `${LINKS_ORIGIN}/posts/${encodeURIComponent(post.id)}`;
     try {
@@ -313,7 +325,7 @@ export function HomeScreen({
       await Clipboard.setStringAsync(link);
       setToast(true);
     } catch {
-      shareLink(`${post.title} on Ajala`, link);
+      shareLink(homeCopy.post.shareText(post.title), link);
     }
   }, []);
 
@@ -340,6 +352,9 @@ export function HomeScreen({
           onBeforeRsvp={beforeRsvp}
           onOpenPhoto={openPhoto}
           onOpenComments={openComments}
+          onOpenHost={openHost}
+          onShare={sharePost}
+          onMessage={messageHost}
           onHide={hidePost}
           onCopyLink={copyLink}
           onReport={reportPost}
@@ -358,6 +373,9 @@ export function HomeScreen({
       beforeRsvp,
       openPhoto,
       openComments,
+      openHost,
+      sharePost,
+      messageHost,
       hidePost,
       unhide,
       copyLink,
@@ -506,6 +524,9 @@ const FeedCard = memo(function FeedCard({
   onBeforeRsvp,
   onOpenPhoto,
   onOpenComments,
+  onOpenHost,
+  onShare,
+  onMessage,
   onHide,
   onCopyLink,
   onReport,
@@ -519,6 +540,9 @@ const FeedCard = memo(function FeedCard({
   onBeforeRsvp: () => Promise<boolean>;
   onOpenPhoto: (post: PostCard, index: number, from: MediaFrame) => void;
   onOpenComments: (post: PostCard) => void;
+  onOpenHost: (post: PostCard) => void;
+  onShare: (post: PostCard) => void;
+  onMessage: (post: PostCard) => void;
   onHide: (post: PostCard) => void;
   onCopyLink: (post: PostCard) => void;
   onReport: (post: PostCard) => void;
@@ -543,6 +567,9 @@ const FeedCard = memo(function FeedCard({
       onOpenPhoto={onOpenPhoto}
       commentCount={commentCount}
       onOpenComments={onOpenComments}
+      onOpenHost={onOpenHost}
+      onShare={onShare}
+      onMessage={onMessage}
       onHide={onHide}
       onCopyLink={onCopyLink}
       onReport={onReport}

@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LINKS_ORIGIN } from '@core/config/links';
 import { useMyUserId } from '@features/auth';
 import { RsvpNoticeDialog, useRsvpGate } from '@features/explore';
 import {
@@ -11,6 +12,7 @@ import {
   LoadingRing,
   PhotoViewer,
   PillTabs,
+  POST_CARD_INSET,
   PostListCardSkeleton,
   Screen,
   SkeletonPulse,
@@ -19,6 +21,7 @@ import {
 } from '@shared/components';
 import { useTheme } from '@shared/hooks/useTheme';
 import { SCREEN_GUTTER } from '@shared/theme';
+import { shareLink } from '@shared/utils/shareLink';
 
 import type { ProfileActivity, SavedFilter } from '../../domain/entities/PublicProfile';
 import { SavedPostCard } from '../components/SavedPostCard';
@@ -60,6 +63,8 @@ export function SavedActivitiesScreen({
   onBack,
   onOpenPost,
   onOpenComments,
+  onOpenProfile,
+  onMessage,
   onExplore,
 }: {
   onBack: () => void;
@@ -67,6 +72,10 @@ export function SavedActivitiesScreen({
   onOpenPost: (postId: string, lockReason?: 'plan' | 'distance' | null) => void;
   /** The comment button: the post, opened at its comments. */
   onOpenComments: (post: Pick<ProfileActivity, 'id' | 'title' | 'imageUrl' | 'type'>) => void;
+  /** Whoever posted a post, tapped on its card: their profile. */
+  onOpenProfile: (userId: string) => void;
+  /** A card's Message: a chat with whoever posted it. */
+  onMessage: (userId: string) => void;
   onExplore: () => void;
 }) {
   const theme = useTheme();
@@ -78,6 +87,12 @@ export function SavedActivitiesScreen({
   // "Before you RSVP", once: a card's Join waits on the answer.
   const gate = useRsvpGate();
 
+  const openHost = useCallback((activity: ProfileActivity) => onOpenProfile(activity.host.id), [onOpenProfile]);
+  const messageHost = useCallback((activity: ProfileActivity) => onMessage(activity.host.id), [onMessage]);
+  // A card's Share: the post's link, with a line about it, in the system's share sheet.
+  const sharePost = useCallback((activity: ProfileActivity) => {
+    shareLink(copy.shareText(activity.title), `${LINKS_ORIGIN}/posts/${encodeURIComponent(activity.id)}`);
+  }, [copy]);
   const openPost = useCallback(
     (activity: ProfileActivity) => onOpenPost(activity.id, activity.lockReason),
     [onOpenPost],
@@ -105,7 +120,7 @@ export function SavedActivitiesScreen({
       </View>
     </SkeletonPulse>
   ) : vm.failed ? (
-    <View className="flex-1 justify-center">
+    <View className="flex-1 justify-center" style={{ paddingHorizontal: SCREEN_GUTTER - POST_CARD_INSET }}>
       <EmptyState
         icon="cloud-offline-outline"
         title={copy.failed}
@@ -113,7 +128,7 @@ export function SavedActivitiesScreen({
       />
     </View>
   ) : (
-    <View className="flex-1 justify-center">
+    <View className="flex-1 justify-center" style={{ paddingHorizontal: SCREEN_GUTTER - POST_CARD_INSET }}>
       <EmptyState
         icon="bookmark-outline"
         title={vm.filter === 'all' ? copy.emptyTitle : copy.emptyFiltered}
@@ -136,8 +151,9 @@ export function SavedActivitiesScreen({
       <FlatList
         data={vm.items}
         keyExtractor={(p) => p.id}
+        // A small margin at the sides: the cards are nearly as wide as the screen.
         contentContainerStyle={{
-          paddingHorizontal: SCREEN_GUTTER,
+          paddingHorizontal: POST_CARD_INSET,
           paddingTop: CARD_GAP,
           paddingBottom: insets.bottom + 32,
           gap: CARD_GAP,
@@ -155,6 +171,9 @@ export function SavedActivitiesScreen({
               mine={myId !== null && item.host.id === myId}
               onPress={openPost}
               onOpenComments={onOpenComments}
+              onOpenHost={openHost}
+              onShare={sharePost}
+              onMessage={messageHost}
               onOpenPhoto={openPhoto}
               onBeforeRsvp={gate.beforeRsvp}
             />

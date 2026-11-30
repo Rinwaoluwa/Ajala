@@ -12,6 +12,7 @@ import { useSavePost } from '@shared/hooks/useSavePost';
 import { useTheme } from '@shared/hooks/useTheme';
 
 import { RollingCount } from '../ui/RollingCount';
+import { SvgIcon } from '../ui/SvgIcon';
 import { Text } from '../ui/Text';
 import { VectorIcon } from '../ui/VectorIcon';
 
@@ -19,6 +20,11 @@ import { VectorIcon } from '../ui/VectorIcon';
  * The foot of a post's list card (`PostListCard`'s `footer`, Home design, 24
  * Nov): Comment on the left, the bookmark on the right. The home feed's cards
  * and the Saved list's have it.
+ *
+ * Beside Comment, when the caller gives them (product, 30 Nov): Share (the
+ * post's link, in the system's share sheet) and Message (a chat with whoever
+ * posted it; not given on the reader's own post). Each is its glyph alone, in
+ * a 44pt target.
  *
  * Comment carries how many there are once that is known, and none at zero, as
  * the design shows none; a number that changes rolls to the new one. The
@@ -36,6 +42,9 @@ export type PostCardActionsLabels = {
   /** Read out for the bookmark, empty and filled. */
   save: string;
   saved: string;
+  /** Read out for Share and Message, where the caller offers them. */
+  share?: string;
+  message?: string;
 };
 
 export type PostCardActionsProps = {
@@ -45,6 +54,10 @@ export type PostCardActionsProps = {
   /** How many comments it has; null until known. */
   commentCount: number | null;
   onOpenComments: () => void;
+  /** Share the post; the button is drawn when this is given. */
+  onShare?: () => void;
+  /** Message whoever posted it; the button is drawn when this is given. */
+  onMessage?: () => void;
   labels: PostCardActionsLabels;
   /**
    * False where the post may not be saved (one locked to this reader: the
@@ -58,6 +71,8 @@ export function PostCardActions({
   saved: savedAtFirst,
   commentCount,
   onOpenComments,
+  onShare,
+  onMessage,
   labels,
   canSave = true,
 }: PostCardActionsProps) {
@@ -82,6 +97,28 @@ export function PostCardActions({
           <RollingCount value={commentCount} hideZero variant="labelSm" color={theme.muted} />
         ) : null}
       </TouchableOpacity>
+      {onShare ? (
+        <TouchableOpacity
+          activeOpacity={0.6}
+          onPress={onShare}
+          accessibilityRole="button"
+          accessibilityLabel={labels.share}
+          style={[GLYPH_BUTTON, { marginLeft: 8 }]}
+        >
+          <SvgIcon name="share" size={19} tint={theme.foreground} />
+        </TouchableOpacity>
+      ) : null}
+      {onMessage ? (
+        <TouchableOpacity
+          activeOpacity={0.6}
+          onPress={onMessage}
+          accessibilityRole="button"
+          accessibilityLabel={labels.message}
+          style={[GLYPH_BUTTON, onShare ? null : { marginLeft: 8 }]}
+        >
+          <SvgIcon name="send" size={19} tint={theme.foreground} />
+        </TouchableOpacity>
+      ) : null}
       <View style={{ flex: 1 }} />
       {canSave || saved ? (
         <TouchableOpacity
@@ -104,6 +141,9 @@ export function PostCardActions({
     </View>
   );
 }
+
+/** A glyph alone, in a target big enough for a thumb. */
+const GLYPH_BUTTON = { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' } as const;
 
 /** A mark that answers its tap: up to 120% and back as it fills. Still with Reduce Motion. */
 function usePop() {

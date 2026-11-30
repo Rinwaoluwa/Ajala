@@ -5,9 +5,11 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import {
   CardPhotos,
+  POST_CARD_INSET,
   JoinPill,
   PopoverMenu,
   PostCardActions,
+  PostHost,
   PostListCard,
   Text,
   TextLink,
@@ -17,34 +19,36 @@ import {
   type PostCardActionsLabels,
 } from '@shared/components';
 import { useTheme } from '@shared/hooks/useTheme';
-import { SCREEN_GUTTER } from '@shared/theme';
 
 import type { PostCard } from '../../domain/entities/Feed';
 import { homeCopy } from '../copy';
 
 /**
- * A post in the home feed (Home design, 24 Nov): a card, one under another with
- * the page showing between them. It is the app's list card (`PostListCard`)
+ * A post in the home feed (Home design, 24 Nov): a card nearly as wide as the
+ * screen (product, 26 Nov), one under another with the page showing between them. It is the app's list card (`PostListCard`)
  * with everything the feed adds to it:
  *
  *   - **Photos** at its head when the post has any (`CardPhotos`): one at a
  *     time, swiped between, with dots and a count. A tap opens that photo full
  *     screen. A post with none is the same card without a head.
- *   - **The type's tag, the title and the price** when it has one. Not the
+ *   - **Who posted it** (`PostHost`, product 30 Nov): their photo and name,
+ *     opening their profile, with the type's tag straight after the name.
+ *   - **The title and the price** when it has one. Not the
  *     host's words: the card is a quick look, and they are on the post.
  *   - **When and where, and Join** at the end of their line: the quick RSVP
  *     every card has (`JoinPill`). It fills at once, says Going / Requested /
  *     Waitlisted after, and asks before leaving.
- *   - **Comment and Save** under a hairline (`PostCardActions`). Comment opens
- *     the post at its comments and carries their number once there are any
- *     (the real one, read from the comments endpoint: cards don't carry it,
- *     request B11). Save is the bookmark.
- *   - **⋯** at the top right, level with the tag: hide the post, copy its
+ *   - **Comment, Share, Message and Save** under a hairline
+ *     (`PostCardActions`). Comment opens the post at its comments and carries
+ *     their number once there are any (the real one, read from the comments
+ *     endpoint: cards don't carry it, request B11). Share hands the post's link
+ *     to the system's share sheet. Message opens a chat with whoever posted it,
+ *     and is not on the reader's own post. Save is the bookmark.
+ *   - **⋯** at the top right, level with the host: hide the post, copy its
  *     link, report it. The design draws no menu; these have nowhere else to
  *     live, so it is kept, small.
  *
- * The design's card does not say who is hosting or how far away it is, so the
- * feed no longer does: both are on the post's page.
+ * The card does not say how far away the post is: that is on the post's page.
  *
  * Tapping the card anywhere else opens the post (`onOpen`).
  *
@@ -64,6 +68,11 @@ export type FeedPostProps = {
   commentCount: number | null;
   /** The comment button: the post, opened at its comments. */
   onOpenComments: (post: PostCard) => void;
+  /** Whoever posted it, tapped: their profile. */
+  onOpenHost: (post: PostCard) => void;
+  onShare: (post: PostCard) => void;
+  /** A chat with whoever posted it. */
+  onMessage: (post: PostCard) => void;
   onHide: (post: PostCard) => void;
   onCopyLink: (post: PostCard) => void;
   onReport: (post: PostCard) => void;
@@ -80,6 +89,9 @@ function FeedPostComponent({
   onOpenPhoto,
   commentCount,
   onOpenComments,
+  onOpenHost,
+  onShare,
+  onMessage,
   onHide,
   onCopyLink,
   onReport,
@@ -114,13 +126,22 @@ function FeedPostComponent({
       placeName={post.placeName}
       localityLabel={post.localityLabel}
       onPress={onOpen}
-      style={{ marginHorizontal: SCREEN_GUTTER, marginTop: CARD_GAP }}
+      style={{ marginHorizontal: POST_CARD_INSET, marginTop: CARD_GAP }}
+      host={
+        <PostHost
+          name={post.host.name}
+          avatarUrl={post.host.avatarUrl}
+          verified={post.host.verified}
+          onPress={() => onOpenHost(post)}
+          accessibilityLabel={copy.postedBy(post.host.name)}
+        />
+      }
       photos={
         photos.length > 0 ? (
           <CardPhotos
             images={photos}
-            // The card is the screen less its margins and its own hairline each side.
-            width={screen - SCREEN_GUTTER * 2 - 2}
+            // The card is the screen less its small margins and its own hairline each side.
+            width={screen - POST_CARD_INSET * 2 - 2}
             onOpen={openPhoto}
             label={copy.photos(post.title)}
           />
@@ -149,7 +170,10 @@ function FeedPostComponent({
           saved={post.saved}
           commentCount={commentCount}
           onOpenComments={() => onOpenComments(post)}
-          labels={ACTION_LABELS}
+          onShare={() => onShare(post)}
+          // Nobody messages themselves.
+          onMessage={mine ? undefined : () => onMessage(post)}
+          labels={mine ? ACTION_LABELS : { ...ACTION_LABELS, message: copy.message(post.host.name) }}
         />
       }
     />
@@ -179,6 +203,7 @@ const ACTION_LABELS: PostCardActionsLabels = {
   comments: homeCopy.post.comments,
   save: homeCopy.post.save,
   saved: homeCopy.post.saved,
+  share: homeCopy.post.share,
 };
 
 /**
@@ -192,7 +217,8 @@ export function HiddenPostRow({ onUndo }: { onUndo: () => void }) {
     <Animated.View
       entering={FadeIn.duration(180)}
       style={{
-        marginHorizontal: SCREEN_GUTTER,
+        // In a card's place, so set in as a card is.
+        marginHorizontal: POST_CARD_INSET,
         marginTop: CARD_GAP,
         borderRadius: 14,
         borderWidth: 1,

@@ -1,9 +1,10 @@
 import { Link, router } from 'expo-router';
 
-import { useUnreadChatsCount } from '@features/chat';
+import { chatRoutes, useUnreadChatsCount } from '@features/chat';
 import { HomeScreen, homeRoutes } from '@features/home';
 import { useUnreadNotificationsCount } from '@features/notifications';
 import { paymentRoutes } from '@features/payment';
+import { profileRoutes } from '@features/profile';
 import { useTabReselects } from '@shared/components';
 
 /**
@@ -39,6 +40,9 @@ export default function HomeRoute() {
           params: { id: post.id, title: post.title, image: post.imageUrl ?? '', type: post.type, focus: 'comments' },
         })
       }
+      // Whoever posted it: their profile from the card's head, a chat from its Message.
+      onOpenHost={(post) => router.push({ pathname: profileRoutes.user, params: { id: post.host.id } })}
+      onMessageHost={(post) => router.push({ pathname: chatRoutes.start, params: { userId: post.host.id } })}
       linkCard={(post, card) => (
         <Link
           href={{
