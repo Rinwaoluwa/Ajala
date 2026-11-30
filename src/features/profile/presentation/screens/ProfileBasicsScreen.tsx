@@ -41,15 +41,17 @@ const today = new Date();
 const oldest = new Date(today.getFullYear() - 120, 0, 1);
 
 export type ProfileBasicsScreenProps = {
+  /** The first step: back leaves setup, back to signing in. */
+  onBack: () => void;
   onContinue: () => void;
 };
 
-export function ProfileBasicsScreen({ onContinue }: ProfileBasicsScreenProps) {
+export function ProfileBasicsScreen({ onBack, onContinue }: ProfileBasicsScreenProps) {
   const vm = useProfileBasics();
   const copy = setupCopy.basics;
 
   return (
-    <SetupScreen header={<SetupHeader step={0} />}>
+    <SetupScreen header={<SetupHeader step={0} onBack={onBack} />}>
       <SetupIntro title={copy.title} body={copy.body} />
 
       <Animated.View entering={enterRise(60)} style={{ marginTop: 40 }}>

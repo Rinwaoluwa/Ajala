@@ -20,7 +20,7 @@ export default function ProfileSetupLayout() {
   return (
     <ProfileSetupProvider>
       <Stack screenOptions={screenOptions}>
-        {/* Setup has no way back to sign-up: the account exists now. */}
+        {/* No swipe back: nothing sits behind these. Basics' Back arrow signs out instead. */}
         <Stack.Screen name="location" options={{ gestureEnabled: false }} />
         <Stack.Screen name="basics" options={{ gestureEnabled: false }} />
         <Stack.Screen name="saving" options={{ gestureEnabled: false, animation: 'fade' }} />
