@@ -28,13 +28,18 @@ import { ProTag } from './ProTag';
  * — 44pt pale-Marigold circles on light, Deep on dark; Liquid Glass circles where
  * the phone has it (`GlassSurface`).
  *
- * The pin, the bell and the chat are drawn filled (product, 30 Nov). The pin
- * is Ionicons' solid `location-sharp` (a drop with a hole for its eye, as the design
- * draws it) in the design's orange-red, `PIN`: a ready-made icon and a colour,
- * rather than a filled state built for the supplied outline. The bell and the
- * chat are filled in their colour with their own strokes over it a shade
- * darker (`VectorIcon`), as the tab bar's chosen icon is: teal on light and
- * Mist on dark. Lighter fills were tried for them and put back.
+ * The pin is drawn filled (product, 30 Nov): Ionicons' solid `location-sharp`
+ * (a drop with a hole for its eye, as the design draws it) in the design's
+ * orange-red, `PIN`: a ready-made icon and a colour, rather than a filled
+ * state built for the supplied outline.
+ *
+ * The bell and the chat are drawn in outline, in one tone: teal on light and
+ * Mist on dark (product, 6 Dec). The chat is a round speech bubble with three
+ * dots in it, from a picture of the icon: Ionicons'
+ * `chatbubble-ellipses-outline`, the ready-made icon that is the picture's
+ * shape. The bell is the supplied outline (`VectorIcon`), not filled, so the
+ * two match. Both were filled from 30 Nov until then, the chat as the supplied
+ * bubble.
  *
  * The bell carries a small coral count while notifications are unread
  * (`unreadCount`, from the notifications feature via the route), and the chat
@@ -52,6 +57,10 @@ import { ProTag } from './ProTag';
  */
 
 const BUTTON = 44;
+/** The bell's drawn size. */
+const BELL = 22;
+/** The chat bubble's: Ionicons leave more room round a glyph, so this is drawn as large as the bell. */
+const CHAT = 24;
 /**
  * The pin's fill: the design's orange-red, brighter than the brand's coral. Read
  * off the design's frame (a screenshot), so right to within a few points.
@@ -250,7 +259,11 @@ export function FeedHeader({
                 justifyContent: 'center',
               }}
             >
-              <VectorIcon name={icon} size={22} color={iconTint} filled />
+              {icon === 'chat' ? (
+                <Ionicons name="chatbubble-ellipses-outline" size={CHAT} color={iconTint} />
+              ) : (
+                <VectorIcon name={icon} size={BELL} color={iconTint} />
+              )}
             </GlassSurface>
             {/* Always there: it animates itself in and out (`UnreadBadge`). */}
             <UnreadBadge count={count} />
