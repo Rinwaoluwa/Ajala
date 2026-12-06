@@ -1,6 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { areaOf, formatCardDate, formatCardDay, formatClock, formatDistance } from '../formatPost';
+import {
+  formatCardDate,
+  formatCardDay,
+  formatCardLongDay,
+  formatClock,
+  formatDistance,
+  placeLine,
+  whenLine,
+} from '../formatPost';
 
 describe('post card text', () => {
   it('writes distances the way the card does', () => {
@@ -40,33 +48,54 @@ describe('a list card’s day and time', () => {
   });
 });
 
-describe('the area a card names', () => {
-  const LAGOS = 'Lagos, Nigeria';
+describe('a list card’s line of when', () => {
+  const NOW = new Date('2026-11-24T12:00:00Z');
 
-  it('reads the area from the address, just before the city', () => {
-    expect(areaOf(LAGOS, 'F9X6+W84, Alh. Masha Rd, Surulere, Lagos 101241, Lagos, Nigeria')).toBe('Surulere');
-    expect(
-      areaOf(LAGOS, 'University of Lagos, University Road Lagos Mainland Akoka, Yaba, Lagos 101245, Lagos, Nigeria'),
-    ).toBe('Yaba');
-    expect(areaOf(LAGOS, 'Plot 1376 Tiamiyu Savage St, Victoria Island, Lagos 106104, Lagos, Nigeria')).toBe(
-      'Victoria Island',
+  it('writes the day in full', () => {
+    expect(formatCardLongDay('2026-12-06T12:00:00Z', NOW)).toBe('Sunday, 6 December');
+  });
+
+  it('adds the year only when it is not this one', () => {
+    expect(formatCardLongDay('2027-01-07T12:00:00Z', NOW)).toBe('Thursday, 7 January 2027');
+  });
+
+  it('writes nothing for a post with no date, or one it cannot read', () => {
+    expect(formatCardLongDay(null, NOW)).toBeNull();
+    expect(formatCardLongDay('not a date', NOW)).toBeNull();
+  });
+
+  it('puts the time after the day', () => {
+    expect(whenLine('Sunday, 6 December', '5:00 PM')).toBe('Sunday, 6 December at 5:00 PM');
+    expect(whenLine('18–20 Oct', null)).toBe('18–20 Oct');
+    expect(whenLine(null, '5:00 PM')).toBeNull();
+  });
+});
+
+describe('where a card says a post is', () => {
+  it('writes the place, then the city and country around it, in full', () => {
+    expect(placeLine('Lekki–Ikoyi Link Bridge', 'Lekki, Lagos, Nigeria')).toBe(
+      'Lekki–Ikoyi Link Bridge, Lekki, Lagos, Nigeria',
+    );
+    expect(placeLine('Terra Kulture', 'Lagos, Nigeria')).toBe('Terra Kulture, Lagos, Nigeria');
+  });
+
+  it('does not say the city twice', () => {
+    // A post with no place of its own is named after its city.
+    expect(placeLine('Lagos', 'Lagos, Nigeria')).toBe('Lagos, Nigeria');
+    expect(placeLine('Lagos, Nigeria', 'Lagos, Nigeria')).toBe('Lagos, Nigeria');
+    // A name typed with its city, or with all of it.
+    expect(placeLine('Terra Kulture, Victoria Island, Lagos', 'Lagos, Nigeria')).toBe(
+      'Terra Kulture, Victoria Island, Lagos, Nigeria',
+    );
+    expect(placeLine('Nike Art Gallery, lekki, lagos, nigeria', 'Lekki, Lagos, Nigeria')).toBe(
+      'Nike Art Gallery, lekki, lagos, nigeria',
     );
   });
 
-  it('takes a city of three parts as the area itself', () => {
-    expect(areaOf('Lekki, Lagos, Nigeria', '2 Nike Art Gallery Rd, Lekki Phase I, Lekki 106104, Lagos, Nigeria')).toBe(
-      'Lekki',
-    );
-  });
-
-  it('keeps the city when the part before it is a road, a number or the place itself', () => {
-    expect(areaOf(LAGOS, 'Lekki - Ikoyi Link Brg, Lagos 106104, Lagos, Nigeria')).toBe('Lagos');
-    expect(areaOf(LAGOS, '12 Allen Avenue, Lagos, Nigeria')).toBe('Lagos');
-    expect(areaOf(LAGOS, 'Terra Kulture, Lagos, Nigeria', 'Terra Kulture')).toBe('Lagos');
-  });
-
-  it('keeps the city with no address, and says nothing with no city', () => {
-    expect(areaOf('Berlin, Germany', null)).toBe('Berlin');
-    expect(areaOf(null, 'Somewhere, Lagos')).toBeNull();
+  it('writes what there is when one is missing, and nothing with neither', () => {
+    expect(placeLine('Freedom Park', null)).toBe('Freedom Park');
+    expect(placeLine(null, 'Accra, Ghana')).toBe('Accra, Ghana');
+    expect(placeLine('  ', null)).toBeNull();
+    expect(placeLine(null, null)).toBeNull();
   });
 });

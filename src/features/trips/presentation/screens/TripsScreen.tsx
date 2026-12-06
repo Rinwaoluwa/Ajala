@@ -208,8 +208,8 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
           {/* Two cards in outline, laid out as real ones are, so nothing shifts when the trips land. */}
           <SkeletonPulse label={tripsCopy.loading}>
             <View style={{ gap: CARD_GAP }}>
-              <PostListCardSkeleton photo footer />
-              <PostListCardSkeleton footer />
+              <PostListCardSkeleton photo footer action={false} />
+              <PostListCardSkeleton footer action={false} />
             </View>
           </SkeletonPulse>
         </ScrollView>

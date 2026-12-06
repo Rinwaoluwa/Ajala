@@ -53,7 +53,7 @@ export type ProfileActivity = {
   placeName: string | null;
   /** The city and country of the post's place; null on a post with none (a draft). */
   locality: PostLocality | null;
-  /** The place's full address, which names its area (a card's "Yaba, NG"); null when unknown. */
+  /** The place's full address, as the API sends it; null when unknown. A card does not draw it. */
   formattedAddress: string | null;
   /** As the API sends it (`amountCents / 10 ** exponent`); null when the post has no price. */
   price: { amountCents: number; currency: string; exponent: number } | null;

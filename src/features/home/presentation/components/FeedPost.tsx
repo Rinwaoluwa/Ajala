@@ -125,8 +125,6 @@ function FeedPostComponent({
       startAt={post.startAt}
       placeName={post.placeName}
       localityLabel={post.localityLabel}
-      countryCode={post.countryCode}
-      formattedAddress={post.formattedAddress}
       onPress={onOpen}
       style={{ marginHorizontal: POST_CARD_INSET, marginTop: CARD_GAP }}
       host={

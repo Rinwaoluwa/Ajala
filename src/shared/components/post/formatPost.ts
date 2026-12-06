@@ -1,7 +1,7 @@
 /**
  * The words on a post card. A card's date and time as the designs write them: "Thu 22 Oct" and "18:00"
- * on the older cards, "Thu 26 Nov" and "6:00 PM" on a list card, in the event's own moment, shown in
- * the phone's time zone.
+ * on the older cards, "Sunday, 6 December at 5:00 PM" on a list card, in the event's own moment, shown
+ * in the phone's time zone. And where it is, in full (`placeLine`).
  */
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -22,10 +22,9 @@ export function formatCardTime(iso: string): string | null {
 const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /**
- * The day on a post's list card (`PostListCard`): "Thu 26 Nov", and the year
- * only when it is not this one ("Thu 7 Jan 2027"). The design writes the year
- * every time; on a phone the line is short of room for where it is, and this
- * year goes without saying.
+ * A short day, for a row with little room (a hidden post's line, a repeating
+ * trip's): "Thu 26 Nov", and the year only when it is not this one ("Thu 7 Jan
+ * 2027"). This year goes without saying.
  */
 export function formatCardDay(iso: string | null, now: Date = new Date()): string | null {
   const day = iso ? formatCardDate(iso) : null;
@@ -41,42 +40,60 @@ export function formatClock(iso: string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : CLOCK.format(date);
 }
 
+const LONG_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/**
+ * The day on a post's list card (`PostListCard`), which has a line to itself
+ * (product, 6 Dec): "Sunday, 6 December", and the year only when it is not this
+ * one ("Thursday, 7 January 2027"). Put together from its parts, so the comma
+ * does not depend on the phone's own date rules.
+ */
+export function formatCardLongDay(iso: string | null, now: Date = new Date()): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = Object.fromEntries(LONG_DAY.formatToParts(date).map((p) => [p.type, p.value]));
+  const day = `${parts.weekday}, ${parts.day} ${parts.month}`;
+  return date.getFullYear() === now.getFullYear() ? day : `${day} ${date.getFullYear()}`;
+}
+
+/** When, as a list card's one line: the day, then the time: "Sunday, 6 December at 5:00 PM". */
+export function whenLine(day: string | null, time: string | null): string | null {
+  if (!day) return null;
+  return time ? `${day} at ${time}` : day;
+}
+
 /** "7 km away" — whole kilometres from 1, "Under 1 km" below. */
 export function formatDistance(km: number | null): string | null {
   if (km === null || !Number.isFinite(km)) return null;
   return km < 1 ? 'Under 1 km away' : `${Math.round(km)} km away`;
 }
 
-/** A road, not an area: the last word of a street's name as Google writes it. */
-const ROAD = /\b(rd|road|st|street|ave|avenue|dr|drive|way|close|cres|crescent|expy|expressway|hwy|highway|brg|bridge|ln|lane|blvd|boulevard)\.?$/i;
+/** A line's parts, as its commas divide it: "Lagos, Nigeria" is "Lagos" and "Nigeria". */
+const partsOf = (line: string) => line.split(',').map((p) => p.trim()).filter(Boolean);
 
 /**
- * The area of the city a post is in, for its card: "Yaba", "Surulere",
- * "Victoria Island". Lagos is one city to Google, so a post's city says
- * "Lagos" whether it is in Yaba or Lekki; the area is read from its address.
+ * Where a post is, for its card, as the post has it (product, 6 Dec): the
+ * place's name, then the city and country around it, "Lekki–Ikoyi Link Bridge,
+ * Lekki, Lagos, Nigeria". Nothing is shortened or worked out.
  *
- *   - A city of three parts ("Lekki, Lagos, Nigeria") is an area already.
- *   - Otherwise the address part just before the city's own ("Surulere" in
- *     "…, Surulere, Lagos 101241, Lagos, Nigeria"), unless it is a street, a
- *     number or a plus code, or the place's own name.
- *   - With none of that, the city.
+ * The one thing left out is a repeat: where the name already ends with the
+ * start of the city's line, only the rest of that line follows it. So a post
+ * with no place of its own, whose name is its city ("Lagos", or "Lagos,
+ * Nigeria"), reads "Lagos, Nigeria" once.
  */
-export function areaOf(
-  localityLabel: string | null,
-  formattedAddress: string | null,
-  placeName: string | null = null,
-): string | null {
-  const locality = (localityLabel ?? '').split(',').map((p) => p.trim()).filter(Boolean);
-  const city = locality[0] ?? null;
-  if (locality.length >= 3) return city;
-  if (!city || !formattedAddress) return city;
-  const parts = formattedAddress.split(',').map((p) => p.trim()).filter(Boolean);
-  const at = parts.findIndex((p) => p === city || p.startsWith(`${city} `));
-  const before = at > 0 ? parts[at - 1]! : null;
-  const isArea =
-    before !== null &&
-    !/\d/.test(before) &&
-    !ROAD.test(before) &&
-    before.toLowerCase() !== (placeName ?? '').trim().toLowerCase();
-  return isArea ? before : city;
+export function placeLine(placeName: string | null, localityLabel: string | null): string | null {
+  const name = placeName?.trim() || null;
+  const locality = localityLabel?.trim() || null;
+  if (!name || !locality) return name ?? locality;
+  const said = partsOf(name).map((p) => p.toLowerCase());
+  const around = partsOf(locality);
+  // How many of the city's parts the name already ends with.
+  let repeated = 0;
+  for (let count = Math.min(said.length, around.length); count > 0 && repeated === 0; count -= 1) {
+    const tail = said.slice(said.length - count);
+    if (around.slice(0, count).every((p, i) => p.toLowerCase() === tail[i])) repeated = count;
+  }
+  const rest = around.slice(repeated);
+  return rest.length > 0 ? `${name}, ${rest.join(', ')}` : name;
 }

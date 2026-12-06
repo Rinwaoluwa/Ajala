@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { memo, useState, type ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -13,7 +13,7 @@ import { useTypeColors, type TypeColorKey } from '@shared/theme/postTypeColors';
 import { SkeletonBlock } from '../feedback/Skeleton';
 import { CARD_PHOTOS_ASPECT } from '../media/CardPhotos';
 import { Text } from '../ui/Text';
-import { areaOf, formatCardDay, formatClock } from './formatPost';
+import { formatCardLongDay, formatClock, placeLine, whenLine } from './formatPost';
 
 /**
  * A post as a card in a list (Home design, 24 Nov): the home feed's posts and
@@ -27,8 +27,8 @@ import { areaOf, formatCardDay, formatClock } from './formatPost';
  * posted it when the list says (`host`, a `PostHost`: product, 30 Nov) with
  * the type's tag straight after their name (over the title when there is no
  * host), the tag being in the type's own colour, the title, the price when it has one,
- * then when and where side by side with one action at the end of the line
- * (`action`, Join). A card may close with a row of its own under a hairline
+ * then when and where, each with a line to itself, and one action under them at
+ * the end of its own line (`action`, Join). A card may close with a row of its own under a hairline
  * (`footer`: the feed's Comment, Share, Message and Save) and carry something
  * at its top right, level with the host, or with the tag when there is none
  * (`corner`: the feed's menu). With no photos it is
@@ -51,23 +51,20 @@ import { areaOf, formatCardDay, formatClock } from './formatPost';
  * The whole card opens the post (`onPress`); what is in `photos`, `action`,
  * `corner` and `footer` keeps its own presses. It dips to 98% while pressed.
  *
- * Where is one line and is never cut short (product, 30 Nov): the area and its
- * country's code, "Yaba, NG" or "Berlin, DE", while that fits the room it has,
- * and the code alone, "NG", when it does not (`PlaceLine`). The area is read
- * from the address (`areaOf`): Lagos is one city to Google, so the city alone
- * said "Lagos" for Yaba, Lekki and Surulere alike. The venue's name is on the
- * post's page, not here.
- *
- * Fitted to a phone's width, which is narrower than the design's frame:
- *   - The day is "Thu 26 Nov"; the year is written only when it is not this
- *     one (`formatCardDay`).
- *   - When keeps its width; where takes what is left, and says the code alone
- *     when the city does not fit in it.
- *   - When there is not room for even the code beside the action (larger
- *     text), the action goes under the line, at its end, and where has the
- *     whole width.
- *   - When even that is not room enough (the largest text sizes), when and
- *     where stack, each with a line to itself.
+ * When and where each have a line to themselves, under the title (product, 6
+ * Dec, from a drawing of the card; they sat side by side before, with a
+ * hairline between):
+ *   - When is the day in full and the time after it, "Sunday, 6 December at
+ *     5:00 PM"; the year is written only when it is not this one
+ *     (`formatCardLongDay`).
+ *   - Where is the post's place as it has it, in full: the place's name, then
+ *     the city and country around it, "Lekki–Ikoyi Link Bridge, Lekki, Lagos,
+ *     Nigeria" (`placeLine`). Nothing is shortened or worked out: the card
+ *     named an area and its country's code before ("Yaba, NG"), and fell back
+ *     to the code alone when that did not fit.
+ *   - Neither is cut short. One too long for its line (a long place, larger
+ *     text) runs on to the next, its glyph staying level with the first.
+ *   - The action is under them, at the end of a line of its own.
  */
 
 /** A price as the API sends it: in the currency's smallest unit (spec §1.5). */
@@ -85,25 +82,22 @@ export type PostListCardProps = {
   /**
    * When, in the caller's words, in place of the start's day and time: a trip
    * over several days ("18–20 Oct"), or one that repeats ("6:00 PM · Weekly").
+   * Written on one line, the time after the day.
    */
   when?: { day: string; time: string | null } | null;
   /**
-   * Where: the city and country around the place ("Lagos, Nigeria"), of which the
-   * city is written, and the country's code ("NG"), written after it. The
-   * place's own name is only written for a post that names no city.
+   * Where: the place's name, and the city and country around it ("Lagos,
+   * Nigeria"). Both are written, in full, on one line (`placeLine`).
    */
   placeName: string | null;
   localityLabel: string | null;
-  countryCode?: string | null;
-  /** The place's full address, which names its area ("…, Surulere, Lagos 101241, …"). */
-  formattedAddress?: string | null;
   /** Opens the post. */
   onPress: () => void;
   /** At the head of the card: its photos. */
   photos?: ReactNode;
   /** Who posted it (`PostHost`), with the type's tag after their name. It keeps its own press. */
   host?: ReactNode;
-  /** At the end of the when-and-where line. */
+  /** Under when and where, at the end of a line of its own. One that draws nothing takes no room. */
   action?: ReactNode;
   /** At the top right, level with the type's tag. */
   corner?: ReactNode;
@@ -120,22 +114,16 @@ export const POST_CARD_INSET = 8;
 const PADDING = 16;
 /** The calendar and the pin: Ionicons' solid ones, as the design draws them (30 Nov), in the text's colour. */
 const ICON = 20;
-/** Between a glyph and its lines. */
+/** Between a glyph and its words. */
 const ICON_GAP = 8;
-/** Either side of the hairline between when and where. */
-const FACTS_GAP = 12;
-/** Letters of the place there is always room for; its whole name when that is shorter. */
-const PLACE_LETTERS = 8;
+/** Between when's line and where's. */
+const FACTS_GAP = 6;
+/** When and where are written in this (`Text`'s `bodySm`). */
+const FACT_LINE = textStyles.bodySm.lineHeight;
 /** How far the title grows with the text size (`Text`, `headingSm`): the price under it grows no further. */
 const TITLE_MAX_SCALE = 1.5;
 /** The price: the title's size in the heading face's heaviest weight, so it is found at a glance. */
 const PRICE = { fontFamily: fontFamily.heading.extrabold, fontWeight: undefined } as const;
-
-/**
- * How wide `count` letters of a fact's first line run, generously: 0.6 em each
- * (the face runs about 0.55), at the person's text size.
- */
-const lettersWide = (count: number, scale: number) => Math.ceil(count * textStyles.labelXs.fontSize * 0.6 * scale);
 
 function PostListCardComponent({
   type,
@@ -146,8 +134,6 @@ function PostListCardComponent({
   when = null,
   placeName,
   localityLabel,
-  countryCode = null,
-  formattedAddress = null,
   onPress,
   photos,
   host,
@@ -175,29 +161,11 @@ function PostListCardComponent({
     onPressOut: () => pressed.set(withTiming(0, { duration: 160 })),
   };
 
-  const day = when ? when.day : formatCardDay(startAt);
-  const time = when ? when.time : formatClock(startAt);
-  // Where: the area (Yaba, Surulere; else the city) and the country's code, "Yaba, NG"; and the
-  // code alone to fall back to when that does not fit. A post that names no city says what it
-  // can: the code, else the place's own name.
-  const city = areaOf(localityLabel, formattedAddress, placeName);
-  const code = countryCode?.trim().toUpperCase() || null;
-  const place = city && code ? `${city}, ${code}` : (city ?? code ?? placeName);
-  const placeShort = city && code ? code : null;
-
-  // What when and where need to sit side by side: the day in full, and the least the place
-  // can say (the country's code; with none, up to PLACE_LETTERS letters). The line they share
-  // with the action wraps by this: with room for it and the action, one line; without, the
-  // action goes under. Without room for it even alone, the two stack. (Until the line is
-  // measured it is taken as roomy: nearly all are.)
-  const [lineWidth, setLineWidth] = useState<number | null>(null);
-  const whenNeeds = day ? ICON + ICON_GAP + lettersWide(Math.max(day.length, time?.length ?? 0), scale) : 0;
-  const whereNeeds = place
-    ? ICON + ICON_GAP + lettersWide(placeShort ? placeShort.length : Math.min(place.length, PLACE_LETTERS), scale)
-    : 0;
-  const factsNeed = whenNeeds + whereNeeds + (day && place ? FACTS_GAP * 2 + 1 : 0);
-  const stacked = lineWidth !== null && lineWidth < factsNeed;
-  const hasFacts = Boolean(day || place);
+  // When: the day and the time on one line. Where: the place as the post has it, in full.
+  const whenText = when ? whenLine(when.day, when.time) : whenLine(formatCardLongDay(startAt), formatClock(startAt));
+  const where = placeLine(placeName, localityLabel);
+  // A line of the words at the person's text size: the glyph beside them is centred on the first.
+  const factLine = Math.round(FACT_LINE * scale);
 
   // The type's tag: beside the host's name when the card says who posted it, else over the title.
   const tag = (
@@ -252,10 +220,7 @@ function PostListCardComponent({
           <Pressable
             {...press}
             accessibilityRole="button"
-            // Read out with the country's name in full, not its code.
-            accessibilityLabel={[typeLabel, title, cost, costHere, day, time, localityLabel ?? place]
-              .filter(Boolean)
-              .join(', ')}
+            accessibilityLabel={[typeLabel, title, cost, costHere, whenText, where].filter(Boolean).join(', ')}
             style={{ gap: 6 }}
           >
             {host ? null : <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>{tag}</View>}
@@ -285,61 +250,34 @@ function PostListCardComponent({
           ) : null}
         </View>
 
-        {hasFacts || action ? (
-          <View
-            onLayout={(e) => setLineWidth(e.nativeEvent.layout.width)}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 12 }}
-          >
+        {whenText || where || action ? (
+          // A column that ends its children at the right: when and where are stretched across
+          // it, and the action, a child of the column itself, sits at its end. An action that
+          // draws nothing (Join, for someone the host turned away) is then no child at all, and
+          // leaves no gap behind.
+          <View style={{ gap: 12, alignItems: 'flex-end' }}>
             {/* When and where. Already read out with the post above, so not a second time here. */}
-            {hasFacts ? (
+            {whenText || where ? (
               <Pressable
-                // A new view for a new basis: Yoga works a view's basis out once and keeps it, so
-                // one that changed (the text size, the two stacking) would be laid out by the old.
-                key={stacked ? 'stacked' : factsNeed}
                 {...press}
                 accessible={false}
                 importantForAccessibility="no-hide-descendants"
                 accessibilityElementsHidden
-                // It grows but is not let shrink, on purpose: Yoga gives a lone child that both
-                // grows and shrinks no basis at all (a shortcut that is only right where a row
-                // cannot wrap), and the line would then never break. `maxWidth` keeps it inside.
-                style={[
-                  { flexGrow: 1, flexShrink: 0, maxWidth: '100%', gap: FACTS_GAP },
-                  stacked
-                    ? { flexBasis: '100%', flexDirection: 'column', gap: 10 }
-                    : { flexBasis: factsNeed, flexDirection: 'row', alignItems: 'center' },
-                ]}
+                style={{ alignSelf: 'stretch', gap: FACTS_GAP }}
               >
-                {day ? (
-                  <Fact
-                    icon={<Ionicons name="calendar" size={ICON} color={theme.foreground} />}
-                    takes={stacked ? 'line' : 'own'}
-                  >
-                    <Text variant="labelXs" numberOfLines={1}>
-                      {day}
-                    </Text>
-                    {time ? (
-                      <Text variant="bodyXs" tone="muted" numberOfLines={1}>
-                        {time}
-                      </Text>
-                    ) : null}
+                {whenText ? (
+                  <Fact icon="calendar" line={factLine}>
+                    {whenText}
                   </Fact>
                 ) : null}
-                {day && place && !stacked ? (
-                  <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: theme.border }} />
-                ) : null}
-                {place ? (
-                  <Fact
-                    icon={<Ionicons name="location" size={ICON} color={theme.foreground} />}
-                    takes={stacked ? 'line' : 'rest'}
-                  >
-                    <PlaceLine full={place} short={placeShort} />
+                {where ? (
+                  <Fact icon="location" line={factLine}>
+                    {where}
                   </Fact>
                 ) : null}
               </Pressable>
             ) : null}
-            {/* At the end of the line it is on: beside when and where, or under them. */}
-            {action ? <View style={{ marginLeft: 'auto' }}>{action}</View> : null}
+            {action}
           </View>
         ) : null}
 
@@ -355,72 +293,25 @@ function PostListCardComponent({
 }
 
 /**
- * One fact about the post: a glyph and its words beside it (a line, and for
- * when a quieter line under it). `takes` is the room it has: its `own` width
- * (when, beside where), the `rest` of the line (where), or a `line` to itself
- * (the two stacked).
+ * One fact about the post, on a line of its own: a glyph (Ionicons' solid
+ * calendar or pin, in the text's colour) and its words beside it. The words are
+ * never cut short: too long for the line, they run on to the next. The glyph is
+ * set in a box as tall as one line of them (`line`), so it stays level with the
+ * first line however many there are, at any text size.
  */
-function Fact({
-  icon,
-  takes,
-  children,
-}: {
-  icon: ReactNode;
-  takes: 'own' | 'rest' | 'line';
-  children: ReactNode;
-}) {
+function Fact({ icon, line, children }: { icon: 'calendar' | 'location'; line: number; children: string }) {
+  const theme = useTheme();
   return (
-    <View
-      style={[
-        { flexDirection: 'row', alignItems: 'center', gap: ICON_GAP },
-        takes === 'own' ? { flexShrink: 0 } : takes === 'rest' ? { flex: 1 } : { alignSelf: 'stretch' },
-      ]}
-    >
-      {icon}
-      <View style={takes === 'own' ? undefined : { flex: 1 }}>{children}</View>
-    </View>
-  );
-}
-
-/**
- * Where, on one line and never cut short: `full` ("Berlin, DE") while it fits
- * the room it has, and `short` (the country's code, "DE") when it does not.
- *
- * Both are measured: the room is this view's width, and what `full` needs is
- * the width of a copy of it laid out of sight on a line as long as it likes.
- * Until both are known `full` is shown (nearly every place fits), clipped
- * rather than dotted for that one frame if it happens not to.
- *
- * With no `short` to fall back to (a post that names no country), `full` may
- * take a second line, and only past that is it cut.
- */
-function PlaceLine({ full, short }: { full: string; short: string | null }) {
-  const [room, setRoom] = useState<number | null>(null);
-  const [needs, setNeeds] = useState<number | null>(null);
-  const fits = room === null || needs === null || needs <= room + 0.5;
-  return (
-    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
-      {short ? (
-        <View
-          pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{ position: 'absolute', top: 0, left: 0, width: MEASURING_LINE, flexDirection: 'row', opacity: 0 }}
-        >
-          <Text variant="labelXs" numberOfLines={1} onLayout={(e) => setNeeds(e.nativeEvent.layout.width)}>
-            {full}
-          </Text>
-        </View>
-      ) : null}
-      <Text variant="labelXs" numberOfLines={short ? 1 : 2} ellipsizeMode={short ? 'clip' : 'tail'}>
-        {fits || !short ? full : short}
+    <View style={{ flexDirection: 'row', gap: ICON_GAP }}>
+      <View style={{ height: line, justifyContent: 'center' }}>
+        <Ionicons name={icon} size={ICON} color={theme.foreground} />
+      </View>
+      <Text variant="bodySm" style={{ flex: 1 }}>
+        {children}
       </Text>
     </View>
   );
 }
-
-/** A line longer than any place's name, for measuring one at its natural width. */
-const MEASURING_LINE = 2000;
 
 /** Memoised: a long list redraws only the card that changed. */
 export const PostListCard = memo(PostListCardComponent);
@@ -428,16 +319,20 @@ export const PostListCard = memo(PostListCardComponent);
 /**
  * A list card in outline, for a list that is still loading: laid out as a real
  * one is, so nothing shifts when the posts land. `photo` gives it a head,
- * `footer` a foot. Put it inside a `SkeletonPulse`, which makes the blocks
- * breathe together and says "Loading" once.
+ * `footer` a foot, and `action` (on unless turned off) the pill under when and
+ * where: a list whose cards have none (Trips) leaves it out. Put it inside a
+ * `SkeletonPulse`, which makes the blocks breathe together and says "Loading"
+ * once.
  */
 export function PostListCardSkeleton({
   photo = false,
   footer = false,
+  action = true,
   style,
 }: {
   photo?: boolean;
   footer?: boolean;
+  action?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
@@ -464,13 +359,20 @@ export function PostListCardSkeleton({
         <View style={{ marginTop: 12 }}>
           <SkeletonBlock width="72%" height={18} radius={6} />
         </View>
-        {/* When, where, and the action at the end of their line. */}
-        <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <SkeletonBlock width={88} height={32} radius={6} />
-          <SkeletonBlock width={88} height={32} radius={6} />
-          <View style={{ flex: 1 }} />
-          <SkeletonBlock width={62} height={36} radius={18} />
+        {/* When and where, a line each, and the action under them at the end of its own. */}
+        <View style={{ marginTop: 16, gap: FACTS_GAP }}>
+          <View style={{ height: FACT_LINE, justifyContent: 'center' }}>
+            <SkeletonBlock width="62%" height={14} radius={6} />
+          </View>
+          <View style={{ height: FACT_LINE, justifyContent: 'center' }}>
+            <SkeletonBlock width="84%" height={14} radius={6} />
+          </View>
         </View>
+        {action ? (
+          <View style={{ marginTop: 12, alignItems: 'flex-end' }}>
+            <SkeletonBlock width={62} height={36} radius={18} />
+          </View>
+        ) : null}
         {footer ? (
           <>
             <View style={{ marginTop: 12, height: 1, backgroundColor: theme.border }} />

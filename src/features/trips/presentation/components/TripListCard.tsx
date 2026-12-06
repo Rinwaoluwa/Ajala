@@ -7,7 +7,7 @@ import {
   PostListCard,
   Tag,
   Text,
-  formatCardDay,
+  formatCardLongDay,
   formatClock,
   type TagTone,
 } from '@shared/components';
@@ -34,8 +34,9 @@ import { TravellerDots } from './TravellerDots';
  *     joining" ("9 travellers" on one I went to), and the link. The whole foot
  *     opens the trip, as the rest of the card does. A photo opens it too.
  *   - **When**, for a trip over several days or one that repeats: the span
- *     ("18–20 Oct") in the day's place, and how often after the time ("6:00 PM
- *     · Weekly"). A trip of one day is dated as any post is.
+ *     ("18–20 Oct") in the day's place, and how often after the time
+ *     ("Sunday, 6 December at 6:00 PM · Weekly"). A trip of one day is dated
+ *     as any post is.
  */
 function statusTag(trip: TripCard): { label: string; tone: TagTone } {
   if (trip.status === 'cancelled') return { label: tripsCopy.cancelled, tone: 'neutral' };
@@ -51,7 +52,7 @@ function whenOf(trip: TripCard): { day: string; time: string | null } | null {
   const span = tripSpan(trip.startAt, trip.endAt);
   const repeats = trip.recurrence ? tripsCopy.recurrence[trip.recurrence] : null;
   if (!span && !repeats) return null;
-  const day = span ?? formatCardDay(trip.startAt);
+  const day = span ?? formatCardLongDay(trip.startAt);
   if (!day) return null;
   return { day, time: [formatClock(trip.startAt), repeats].filter(Boolean).join(' · ') || null };
 }
@@ -74,9 +75,6 @@ function TripListCardComponent({ trip, onOpen }: { trip: TripCard; onOpen: () =>
       // A trip with no place of its own names its city.
       placeName={trip.placeName ?? (trip.localityLabel || null)}
       localityLabel={trip.localityLabel || null}
-      // Read with care: a trip saved before 30 Nov has none.
-      countryCode={trip.countryCode ?? null}
-      formattedAddress={trip.formattedAddress ?? null}
       onPress={onOpen}
       photos={
         trip.images.length > 0 ? (

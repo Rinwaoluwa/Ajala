@@ -55,7 +55,7 @@ Achievements):
 - **Saved activities** (`/(app)/saved`) — `GET /me/saved?type=all|meetup|event|plan|group`, an
   infinite query per filter under `['saved', type]`. A post is the card it is on Home (`SavedPostCard`
   on the shared `PostListCard`, product 25 Nov): its photos (a tap opens one full screen), the type's
-  tag, the title, the price, when and where with Join (`JoinPill`; "Before you RSVP" is Explore's
+  tag, the title, the price, when and where on a line each with Join under them (`JoinPill`; "Before you RSVP" is Explore's
   `useRsvpGate`), and Comment and the bookmark at its foot (`PostCardActions`; the comment count is
   Home's `useCardCommentCount`, request B11). A locked post (MOB-077) shows a blurred photo and a lock
   with why in Join's place, and every tap on it opens the paywall. The pills sit over a hairline, as

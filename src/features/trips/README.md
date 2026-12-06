@@ -15,7 +15,7 @@ the Upcoming / Requests / Past / My posts pills (shared `PillTabs`, Liquid Glass
 
   The going list pages soonest first, so a hosted post later than the last going post loaded waits
   for the next going page (`mergeUpcoming`) instead of jumping around. Every list draws the card a post is on Home (`TripListCard` on the shared `PostListCard`,
-  product 25 Nov): its photos, the type's tag, the title, the price, when and where; how I stand
+  product 25 Nov): its photos, the type's tag, the title, the price, when and where on a line each; how I stand
   with it at the top right (the tags named here); and at its foot, where Home has Comment and the
   bookmark, who is joining ("3 joining", with faces) and "View trip ›" → the post page. A trip over
   several days writes its span ("18–20 Oct") and a repeating Group how often ("6:00 PM · Weekly").

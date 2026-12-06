@@ -39,9 +39,9 @@ export type TripCard = {
   placeName: string | null;
   /** "Accra, Ghana": the city and country of the post's place (`localityLabel`), or '' when it has none. */
   localityLabel: string;
-  /** The country's code ("GH"), for the card's "Accra, GH"; null when the post names none. */
+  /** The country's code ("GH"), as the API sends it; null when the post names none. The card does not draw it. */
   countryCode: string | null;
-  /** The place's full address, which names its area (the card's "Yaba, NG"); null when unknown. */
+  /** The place's full address, as the API sends it; null when unknown. The card does not draw it. */
   formattedAddress: string | null;
   /** Host not counted. */
   goingCount: number;
