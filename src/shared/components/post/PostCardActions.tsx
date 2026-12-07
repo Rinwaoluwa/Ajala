@@ -24,7 +24,8 @@ import { VectorIcon } from '../ui/VectorIcon';
  * Beside Comment, when the caller gives them (product, 30 Nov): Share (the
  * post's link, in the system's share sheet) and Message (a chat with whoever
  * posted it; not given on the reader's own post). Each is its glyph alone, in
- * a 44pt target.
+ * a 44pt target: Share an arrow up out of a tray, Message a paper plane tilted
+ * nose up (product, 5 Dec).
  *
  * Comment carries how many there are once that is known, and none at zero, as
  * the design shows none; a number that changes rolls to the new one. The
@@ -116,7 +117,9 @@ export function PostCardActions({
           accessibilityLabel={labels.message}
           style={[GLYPH_BUTTON, onShare ? null : { marginLeft: 8 }]}
         >
-          <SvgIcon name="send" size={19} tint={theme.foreground} />
+          <View style={MESSAGE_TILT}>
+            <SvgIcon name="send" size={19} tint={theme.foreground} />
+          </View>
         </TouchableOpacity>
       ) : null}
       <View style={{ flex: 1 }} />
@@ -144,6 +147,13 @@ export function PostCardActions({
 
 /** A glyph alone, in a target big enough for a thumb. */
 const GLYPH_BUTTON = { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' } as const;
+
+/**
+ * Message is the send plane turned until its top edge lies flat, nose up and to
+ * the right (product, 5 Dec, from a reference). Turned about its middle the
+ * plane sits low in its box, so it is lifted back onto the row's centre line.
+ */
+const MESSAGE_TILT = { transform: [{ translateY: -2 }, { rotate: '-27deg' }] } as const;
 
 /** A mark that answers its tap: up to 120% and back as it fills. Still with Reduce Motion. */
 function usePop() {
