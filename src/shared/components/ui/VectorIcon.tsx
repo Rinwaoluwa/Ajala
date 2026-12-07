@@ -19,7 +19,9 @@ import {
  * Outlined, the icon's strokes are drawn in `color`. Filled, its silhouette is
  * painted in `color` and the same strokes go over it a shade darker — the two
  * tones of the design's house, with every stroke kept. The house itself fills
- * in its own colours unless `tintFilled`. `filled` cross-fades in 160ms.
+ * in its own colours unless `tintFilled`. `filled` cross-fades in 160ms. With
+ * `flat` the strokes are the fill's own colour: the shape in one tone, with no
+ * outline to it.
  *
  * A `stroked` icon (a post's heart, comment and bookmark) is supplied as a
  * stroke: outlined, the stroke is drawn in `color`; filled, the same shape is
@@ -53,9 +55,11 @@ export type VectorIconProps = {
   filled?: boolean;
   /** Paint a two-tone icon's filled state in `color` instead of its own colours. */
   tintFilled?: boolean;
+  /** Filled in one tone: its strokes are not drawn a shade darker over the fill. */
+  flat?: boolean;
 };
 
-export function VectorIcon({ name, size, color, filled = false, tintFilled = false }: VectorIconProps) {
+export function VectorIcon({ name, size, color, filled = false, tintFilled = false, flat = false }: VectorIconProps) {
   const icon: VectorIconData = vectorIcons[name];
   // The state last drawn, and whether it is on its way to the other one.
   const [shown, setShown] = useState(filled);
@@ -115,7 +119,7 @@ export function VectorIcon({ name, size, color, filled = false, tintFilled = fal
           <Path key={`s${i}`} d={p.d} fill={color} />
         ))}
         {icon.paths.map((p, i) => (
-          <Path key={`p${i}`} d={p.d} fill={darken(color)} fillRule={p.evenOdd ? 'evenodd' : 'nonzero'} />
+          <Path key={`p${i}`} d={p.d} fill={flat ? color : darken(color)} fillRule={p.evenOdd ? 'evenodd' : 'nonzero'} />
         ))}
       </Svg>
     );
