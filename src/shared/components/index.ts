@@ -112,6 +112,7 @@ export {
 } from './navigation/FloatingTabBar';
 export { lastListScrollAt, useReportListScroll } from './navigation/listScroll';
 export { tabReselected, useOnSignal, useTabReselects } from './navigation/tabReselect';
+export { tabBarCover } from './navigation/tabBarCover';
 export { SwipePager, type SwipePage, type SwipePagerProps } from './navigation/SwipePager';
 export { PageSwipeZones } from './navigation/PageSwipeZones';
 export { CurrencyPicker, type CurrencyPickerProps } from './money/CurrencyPicker';

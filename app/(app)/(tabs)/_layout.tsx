@@ -48,6 +48,14 @@ const PRO_ONLY: readonly PostKind[] = ['plan'];
  * Explore has no "+": its foot is the map's own dock and controls, which the
  * button would sit on.
  *
+ * A drawer of a page's own that comes up from the foot of the screen (Explore's
+ * search results) is in front of the tab bar. The bar is drawn here, over every
+ * page, so nothing in a page can be drawn over it: the page's route gives its
+ * screen a number to keep at how far up its drawer reaches (`tabBarCover`), and
+ * the bar steps off the foot of the screen while the drawer is as high as the
+ * bar and that page is the one showing. Turned to another page, the bar is
+ * there again.
+ *
  * This is a navigator of its own (`PagesNavigator`: the router's tab state,
  * `TabRouter`, drawn by `TabPages`) rather than the router's `Tabs`: those show
  * one screen at a time, and a swipe needs the next one too. Built the way the

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Reanimated, { useAnimatedReaction, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptics } from '@shared/feedback/haptics';
 import { useKeyboardShown } from '@shared/hooks/useKeyboardShown';
@@ -14,6 +15,7 @@ import { GlassBackdrop } from '../surface/GlassBackdrop';
 import { SvgIcon } from '../ui/SvgIcon';
 import { Text } from '../ui/Text';
 import { VectorIcon, type VectorIconName } from '../ui/VectorIcon';
+import { tabBarCover } from './tabBarCover';
 
 /**
  * The app's tab bar: one capsule floating over the content, centred near the
@@ -32,11 +34,21 @@ import { VectorIcon, type VectorIconName } from '../ui/VectorIcon';
  *     shrink to one round button at the left as a list scrolled down, with the
  *     "+" floating above its right end and dropping level with it
  *     (docs/design/tab-bar-motion.md has that study); both are gone.
+ *   - A drawer of the page's own that comes up from the foot of the screen
+ *     (Explore's search results) is in front of the bar, not behind it. The bar
+ *     is over every page, so it cannot be drawn under one: the page says how
+ *     far up its drawer reaches (`tabBarCover.ts`), and the bar is not drawn,
+ *     touched or read out while that is as high as the bar's top. It gives way
+ *     and comes back at once, with no motion of its own, as the drawer's edge
+ *     passes its top: 20 ms into the drawer's rise, and 20 ms before the end
+ *     of its fall (a frame after, in a recording of each).
  *
  * The pill's slide is driven by React Native's own `Animated` with the native
  * driver, not by Reanimated like the rest of the app: Reanimated's updates wait
  * their turn behind React's whenever a list is drawing rows, and the bar is
- * used while lists draw.
+ * used while lists draw. Giving way to a drawer is Reanimated's all the same:
+ * it has to be read where the drawer is moved, so that the two change in one
+ * frame.
  *
  * Liquid Glass where the phone has it, the design's solid surface elsewhere.
  * The glass stays frosted (what scrolls under it shows through); a hairline
@@ -80,6 +92,8 @@ const ICON_TOP = 9;
 /** The "+": a disc that fits the bar with room round it. */
 const CREATE = 46;
 const INACTIVE = '#A4ACB9';
+/** Past the foot of the screen by this much, under a drawer: its shadow goes with it. */
+const OFF_SCREEN = 40;
 
 const NATIVE = { useNativeDriver: true } as const;
 const SLIDE = { duration: 240, easing: Easing.out(Easing.cubic), ...NATIVE };
@@ -98,6 +112,25 @@ export function FloatingTabBar({ tabs, current, onSelect, onCreate, createLabel 
   // On Android the app shrinks above the keyboard (app/_layout.tsx), which would
   // lift the bar onto the keyboard over the text box. It steps aside while typing.
   const keyboardShown = useKeyboardShown();
+  // How far up the page showing has a drawer of its own, read on the UI thread a frame at a
+  // time: as high as the bar's top, and the bar is under it. Under it, the bar is moved off
+  // the foot of the screen, so that it is neither seen nor touched from that same frame (a
+  // touch there is the drawer's). It stays mounted and laid out: glass drawn anew takes its
+  // size a frame late, and it must be back at once.
+  const cover = tabBarCover(current);
+  const top = tabBarTop(insets.bottom);
+  const underDrawer = useAnimatedStyle(() => ({
+    transform: [{ translateY: cover.value >= top ? top + OFF_SCREEN : 0 }],
+  }));
+  // The same, told to React, for the screen reader: off the screen is not out of its reach.
+  // It hears a few frames later (longer while a page is being drawn), which it does not mind.
+  const [covered, setCovered] = useState(false);
+  useAnimatedReaction(
+    () => cover.value >= top,
+    (is, was) => {
+      if (is !== was) scheduleOnRN(setCovered, is);
+    },
+  );
 
   // The "+" takes the middle place: as many tabs before it as after (one more before, when odd).
   const middle = Math.ceil(tabs.length / 2);
@@ -159,9 +192,14 @@ export function FloatingTabBar({ tabs, current, onSelect, onCreate, createLabel 
   const capsule = { position: 'absolute', left: 0, top: 0, width: full, height: BAR, borderRadius: BAR / 2 } as const;
 
   return (
-    <View
+    <Reanimated.View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: tabBarBottom(insets.bottom), height: BAR }}
+      accessibilityElementsHidden={covered}
+      importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+      style={[
+        { position: 'absolute', left: 0, right: 0, bottom: tabBarBottom(insets.bottom), height: BAR },
+        underDrawer,
+      ]}
     >
       <Animated.View
         style={[
@@ -267,7 +305,7 @@ export function FloatingTabBar({ tabs, current, onSelect, onCreate, createLabel 
           ]}
         />
       </Animated.View>
-    </View>
+    </Reanimated.View>
   );
 }
 
