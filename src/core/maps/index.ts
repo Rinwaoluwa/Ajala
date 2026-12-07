@@ -5,6 +5,7 @@ export {
   MapPin,
   type MapCanvasHandle,
   type MapCanvasProps,
+  type MapFlightOptions,
   type MapKind,
   type MapPinProps,
 } from './MapCanvas';
@@ -13,7 +14,14 @@ export {
   regionAround,
   regionCovering,
   bboxParam,
+  cameraShowing,
+  flightBetween,
+  flightMs,
   MAX_BBOX_SPAN,
   type Bbox,
+  type MapCamera,
+  type MapFlight,
+  type MapFrame,
+  type MapInsets,
   type MapRegion,
 } from './geo';
