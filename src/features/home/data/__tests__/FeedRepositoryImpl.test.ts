@@ -9,6 +9,13 @@ jest.mock('@core/location/deviceLocation', () => ({
   getClientLocationHeader: async () => ({ 'X-Client-Location': '6.453,3.396' }),
 }));
 
+// A photo's shape is read from the photo itself, on the phone: faked, as three wide to two tall.
+jest.mock('@core/media/photoShapes', () => ({
+  fillCoverShapes: async (items: { imageThumbUrl: string | null; imageAspect: number | null }[]) => {
+    for (const item of items) if (item.imageThumbUrl) item.imageAspect = 1.5;
+  },
+}));
+
 // The place search on the phone, faked: the real one calls Google (or the demo list).
 jest.mock('@core/places', () => {
   const actual = jest.requireActual<typeof import('@core/places/placesTypes')>('@core/places/placesTypes');
@@ -108,6 +115,9 @@ describe('feed repository', () => {
     expect(page.originSource).toBe('device');
     expect(page.items[0]).toMatchObject({
       imageUrl: 'https://cdn/card.jpg',
+      // For the card's head: the smallest copy, and the shape read from it.
+      imageThumbUrl: 't',
+      imageAspect: 1.5,
       // As the API sends it: kobo, and how many decimals the currency has.
       price: { amountCents: 6000000, currency: 'NGN', exponent: 2 },
       host: { name: 'Art Lagos' },
@@ -233,7 +243,12 @@ describe('feed repository', () => {
       path: '/api/v1/posts/p%201',
       headers: { 'X-Client-Location': '6.453,3.396' },
     });
-    expect(post).toMatchObject({ id: 'p1', title: 'Art Lagos 2026 - Opening Night', imageUrl: 'https://cdn/card.jpg' });
+    expect(post).toMatchObject({
+      id: 'p1',
+      title: 'Art Lagos 2026 - Opening Night',
+      imageUrl: 'https://cdn/card.jpg',
+      imageAspect: 1.5,
+    });
   });
 
   it('reads a post this person can no longer read as none, and any other failure as a failure', async () => {

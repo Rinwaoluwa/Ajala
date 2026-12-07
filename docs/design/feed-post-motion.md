@@ -8,6 +8,8 @@ This was the reference for the feed's photo strip and its pills (`MediaCarousel`
 
 > **24 Nov: the feed's posts are cards now (Home design, 24 Nov).** A post's photos are a banner at the head of its card, one at a time, with dots and a count (`CardPhotos`), not the strip described in sections 1 to 4. The strip and its pills are out of the app (last in commit `7738bfb`). What still holds: the count's roll (5), a photo opening from its place (6), paging full screen (7), and what does not move (8). The table at the end says what the app does today.
 
+> **3 and 4 Dec: the first photo decides a card's shape.** The banner cropped every photo to 16 : 9. The frame now takes the first photo's own shape, between a square and 1.91 : 1, so that photo is seen whole; it is never taller than it is wide, so a post's details show under its photo. Every photo fills the frame: one of another shape is enlarged in proportion and cut off evenly at two edges (for a day it was fitted inside over a blurred copy of itself; product, 4 Dec: no blur). Full screen, a photo is whole, zooms toward the fingers (pinch, or a double-tap on the place) and a pull down closes it. The opening (6) is as it was, and starts from the photo's tile: its crop opens up as it grows.
+
 ## 1. At rest
 
 | What | Measured |
@@ -89,7 +91,7 @@ Worth as much as what does: no entrance animation on the photos, no parallax, no
 
 | Motion | In the app |
 | --- | --- |
-| A card's photos | `CardPhotos`: a banner the card's whole width, 3 : 1, one photo at a time. More than one are pages in a native horizontal scroll view with paging on: one photo per swipe, and the rubber band at the ends is the system's (iOS's bounce, Android's stretch). |
+| A card's photos | `CardPhotos`: the card's whole width and as tall as the first photo's shape makes it (a square to 1.91 : 1), one photo at a time, each filling the frame. More than one are pages in a native horizontal scroll view with paging on: one photo per swipe, stopping at the first and last with no rubber band. |
 | Which photo is in front | Dots at the photo's foot, 7 across and 7 apart: a white ring each, filled by how nearly its photo is the one in front, on the UI thread from the scroll position and held at the ends. A count at the foot's right ("1/4"). Both sit on a soft dark fade so they read on a pale photo. One photo alone has neither. |
 | Opening | The tapped photo grows from its measured place to the fitted full-width frame in 220 ms (ease-out cubic) while black fades in behind it over the first 170 ms; then the viewer's pager takes over at the same frame. Scale and position only. It starts when the viewer's window has appeared, not when it is asked for: started sooner, most of the growth ran before anything was on screen. |
 | Full-screen paging | The viewer's existing pager (system paging). |

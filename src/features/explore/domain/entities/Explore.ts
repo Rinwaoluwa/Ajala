@@ -101,8 +101,17 @@ export type ListedPost = {
   type: PostType;
   title: string;
   imageUrl: string | null;
+  /** The first photo's smallest copy (200px), shown while the card's photo loads; null with no photo. */
+  imageThumbUrl: string | null;
+  /**
+   * The first photo's width ÷ height, which the card's head takes its shape from. Null until
+   * it is known: the API sends no sizes, so the repository reads it from the smallest copy.
+   */
+  imageAspect: number | null;
   /** Every photo at card size, in the host's order, for the card's head. Empty when the post has none. */
   images: string[];
+  /** The same photos at full size, in the same order, for the viewer a photo opens in. */
+  fullImages: string[];
   startAt: string | null;
   /** The line under the title: the host's name for the place, else the city around it. */
   placeName: string | null;

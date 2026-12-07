@@ -27,8 +27,17 @@ export type TripCard = {
   title: string;
   /** The 800px card image, or null when the post has none. */
   imageUrl: string | null;
+  /** The first photo's smallest copy (200px), shown while the card's photo loads; null with no photo. */
+  imageThumbUrl: string | null;
+  /**
+   * The first photo's width ÷ height, which the card's head takes its shape from. Null until
+   * it is known: the API sends no sizes, so the repository reads it from the smallest copy.
+   */
+  imageAspect: number | null;
   /** Every photo at card size, in the host's order, for the card's head. Empty when the post has none. */
   images: string[];
+  /** The same photos at full size, in the same order, for the viewer a photo opens in. */
+  fullImages: string[];
   /** As the API sends it (`amountCents / 10 ** exponent`); null when the post has no price. */
   price: { amountCents: number; currency: string; exponent: number } | null;
   /** ISO date-time; null only on a draft. */

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -6,6 +6,7 @@ import {
   Button,
   Host,
   NativeIcon,
+  PhotoViewer,
   Sheet,
   PostListCardSkeleton,
   SkeletonBlock,
@@ -16,6 +17,7 @@ import {
   enterRise,
   icons,
   useListEntrance,
+  type MediaFrame,
 } from '@shared/components';
 import { haptics } from '@shared/feedback/haptics';
 import { useTheme } from '@shared/hooks/useTheme';
@@ -75,7 +77,7 @@ import { RsvpNoticeDialog } from './RsvpNoticeDialog';
  * A post is the card it is on Home (`ListedPostCard`): its photos when it has
  * any, the type's tag, the title, the price, when and where, and Join.
  * Join's "Before you RSVP" notice is drawn here, inside the sheet, so it can
- * open over it.
+ * open over it; so is the viewer a photo opens in (`PhotoViewer`).
  *
  * The searches run only while it is open, and Meetups Near You only while it is
  * drawn (the sheet's content is mounted only while the sheet is).
@@ -175,6 +177,12 @@ function ListFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One viewer for the whole list: the tapped photo, and where it is drawn, to grow from.
+  const [viewing, setViewing] = useState<{ post: ListedPost; index: number; from: MediaFrame } | null>(null);
+  const openPhoto = useCallback(
+    (post: ListedPost, index: number, from: MediaFrame) => setViewing({ post, index, from }),
+    [],
+  );
   const change = (text: string) => {
     setDraft(text);
     // Edited after a search (or emptied, by hand or the ×): the results belong to other
@@ -268,6 +276,7 @@ function ListFlow({
             interestId={interestId}
             onInterestChange={onInterestChange}
             onOpenMeetup={onOpenMeetup}
+            onOpenPhoto={openPhoto}
             myId={myId}
             onBeforeRsvp={gate.beforeRsvp}
           />
@@ -287,27 +296,43 @@ function ListFlow({
             myId={myId}
             onBeforeRsvp={gate.beforeRsvp}
             onOpen={onOpenMeetup}
+            onOpenPhoto={openPhoto}
             onClear={leaveSearch}
           />
         )}
       </View>
       {/* Inside the sheet's own window: drawn under it, it could not open over it. */}
       <RsvpNoticeDialog {...gate.dialog} />
+      {/* The same goes for a photo opened full screen. It grows from its place in the list. */}
+      <PhotoViewer
+        isPresented={viewing !== null}
+        images={viewing?.post.fullImages ?? []}
+        previews={viewing?.post.images}
+        initialIndex={viewing?.index ?? 0}
+        origin={viewing?.from ?? null}
+        label={viewing?.post.title}
+        onDismiss={() => setViewing(null)}
+      />
     </Sheet>
   );
 }
+
+/** A photo tapped on a card: which post's, which photo, and where it is drawn. */
+export type OpenPhoto = (post: ListedPost, index: number, from: MediaFrame) => void;
 
 /** A post in the list, as the card it is on Home; the reader's own says Hosting. */
 function ListedCard({
   post,
   myId,
   onOpen,
+  onOpenPhoto,
   onBeforeRsvp,
 }: {
   post: ListedPost;
   /** The signed-in person, to know their own posts; null until known. */
   myId: string | null;
   onOpen: (id: string, type: PostType) => void;
+  onOpenPhoto: OpenPhoto;
   onBeforeRsvp: () => Promise<boolean>;
 }) {
   return (
@@ -315,6 +340,7 @@ function ListedCard({
       post={post}
       mine={myId !== null && post.hostId === myId}
       onPress={() => onOpen(post.id, post.type)}
+      onOpenPhoto={onOpenPhoto}
       onBeforeRsvp={onBeforeRsvp}
     />
   );
@@ -522,6 +548,7 @@ function Results({
   myId,
   onBeforeRsvp,
   onOpen,
+  onOpenPhoto,
   onClear,
 }: {
   words: string;
@@ -529,6 +556,7 @@ function Results({
   myId: string | null;
   onBeforeRsvp: () => Promise<boolean>;
   onOpen: (id: string, type: PostType) => void;
+  onOpenPhoto: OpenPhoto;
   onClear: () => void;
 }) {
   const copy = exploreCopy.list;
@@ -559,7 +587,13 @@ function Results({
     <Animated.View entering={FadeIn.duration(180)} style={{ gap: 12 }}>
       {search.items.map((post, index) => (
         <Animated.View key={post.id} entering={index < 3 ? enterRise(index * 60) : undefined}>
-          <ListedCard post={post} myId={myId} onOpen={onOpen} onBeforeRsvp={onBeforeRsvp} />
+          <ListedCard
+            post={post}
+            myId={myId}
+            onOpen={onOpen}
+            onOpenPhoto={onOpenPhoto}
+            onBeforeRsvp={onBeforeRsvp}
+          />
         </Animated.View>
       ))}
       {search.hasMore ? (
@@ -588,6 +622,7 @@ function Browse({
   interestId,
   onInterestChange,
   onOpenMeetup,
+  onOpenPhoto,
   myId,
   onBeforeRsvp,
 }: {
@@ -595,6 +630,7 @@ function Browse({
   interestId: string | null;
   onInterestChange: (interestId: string | null) => void;
   onOpenMeetup: (id: string, type: PostType) => void;
+  onOpenPhoto: OpenPhoto;
   myId: string | null;
   onBeforeRsvp: () => Promise<boolean>;
 }) {
@@ -684,7 +720,13 @@ function Browse({
           <View style={{ gap: 12 }}>
             {meetups.items.map((meetup, index) => (
               <Animated.View key={meetup.id} entering={enterMeetup(index)}>
-                <ListedCard post={meetup} myId={myId} onOpen={onOpenMeetup} onBeforeRsvp={onBeforeRsvp} />
+                <ListedCard
+                  post={meetup}
+                  myId={myId}
+                  onOpen={onOpenMeetup}
+                  onOpenPhoto={onOpenPhoto}
+                  onBeforeRsvp={onBeforeRsvp}
+                />
               </Animated.View>
             ))}
             {meetups.hasMore ? (

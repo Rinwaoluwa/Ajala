@@ -125,23 +125,31 @@ export const toPinsFromSearch = (pages: readonly PostSearchPageDto[]): MapPins =
   };
 };
 
-const toListedPost = (dto: PostCardDto): ListedPost => ({
-  id: dto.id,
-  type: dto.type,
-  title: dto.title,
-  imageUrl: dto.images?.[0]?.cardUrl ?? null,
-  images: (dto.images ?? []).map((image) => image.cardUrl).filter(Boolean),
-  startAt: dto.startAt ?? null,
-  ...placeOf(dto),
-  lat: dto.lat ?? null,
-  lng: dto.lng ?? null,
-  goingCount: dto.goingCount ?? 0,
-  distanceKm: dto.distanceKm ?? null,
-  rsvpState: dto.rsvpState ?? 'none',
-  visibility: dto.visibility ?? 'open',
-  hostId: dto.host?.id ?? '',
-  price: toPrice(dto),
-});
+const toListedPost = (dto: PostCardDto): ListedPost => {
+  // The photos the card shows: those with a card-size copy.
+  const shown = (dto.images ?? []).filter((image) => image?.cardUrl);
+  return {
+    id: dto.id,
+    type: dto.type,
+    title: dto.title,
+    imageUrl: dto.images?.[0]?.cardUrl ?? null,
+    imageThumbUrl: shown[0]?.thumbUrl || null,
+    // Read from the smallest copy by the repository (`fillCoverShapes`).
+    imageAspect: null,
+    images: shown.map((image) => image.cardUrl),
+    fullImages: shown.map((image) => image.fullUrl || image.cardUrl),
+    startAt: dto.startAt ?? null,
+    ...placeOf(dto),
+    lat: dto.lat ?? null,
+    lng: dto.lng ?? null,
+    goingCount: dto.goingCount ?? 0,
+    distanceKm: dto.distanceKm ?? null,
+    rsvpState: dto.rsvpState ?? 'none',
+    visibility: dto.visibility ?? 'open',
+    hostId: dto.host?.id ?? '',
+    price: toPrice(dto),
+  };
+};
 
 /** A page of `GET /feed` or `GET /search/posts`: the same cards either way. */
 export const toPostsPage = (dto: { items: PostCardDto[] | null; nextCursor: string | null }): PostsPage => ({

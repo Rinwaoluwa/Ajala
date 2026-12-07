@@ -1,10 +1,17 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { ApiError } from '@core/api/ApiError';
 
 import { TripsError } from '../../domain/entities/TripsError';
 import type { MyPostDto, PostCardDto } from '../dto/tripsDtos';
 import { createTripsRepository } from '../repositories/TripsRepositoryImpl';
+
+// A photo's shape is read from the photo itself, on the phone: faked, as three wide to two tall.
+jest.mock('@core/media/photoShapes', () => ({
+  fillCoverShapes: async (items: { imageThumbUrl: string | null; imageAspect: number | null }[]) => {
+    for (const item of items) if (item.imageThumbUrl) item.imageAspect = 1.5;
+  },
+}));
 
 type Call = { method: string; path: string };
 
@@ -76,7 +83,10 @@ describe('TripsRepository over the API', () => {
           type: 'plan',
           title: 'Weekend in Accra',
           imageUrl: 'https://cdn/card.jpg',
+          imageThumbUrl: 't',
+          imageAspect: 1.5,
           images: ['https://cdn/card.jpg'],
+          fullImages: ['f'],
           price: null,
           startAt: '2026-11-18T10:00:00+00:00',
           endAt: '2026-11-20T18:00:00+00:00',

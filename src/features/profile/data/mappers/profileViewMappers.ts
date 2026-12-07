@@ -41,6 +41,9 @@ export function toActivity(dto: ActivityCardDto): ProfileActivity {
     type: dto.type,
     title: dto.title,
     imageUrl: dto.images?.[0]?.cardUrl ?? null,
+    imageThumbUrl: (dto.images ?? []).find((i) => i.cardUrl)?.thumbUrl || null,
+    // Read from the smallest copy by the repository, for the lists whose cards show the photo whole.
+    imageAspect: null,
     images: (dto.images ?? [])
       .filter((i) => i.cardUrl)
       .map((i) => ({ card: i.cardUrl, full: i.fullUrl || i.cardUrl })),

@@ -1,4 +1,5 @@
 import { getClientLocationHeader } from '@core/location/deviceLocation';
+import { fillCoverShapes } from '@core/media/photoShapes';
 
 import type { ProfileViewRepository } from '../../domain/repositories/ProfileViewRepository';
 import type { ProfileRequest } from '../datasources/remote/profileApi';
@@ -26,7 +27,13 @@ export function createProfileViewRepository(request: ProfileRequest): ProfileVie
     getMyAttended: (cursor, limit) =>
       guard(async () => toActivityPage(await api.getMyAttended(cursor, limit, await location()))),
     getMySaved: (filter, cursor, limit) =>
-      guard(async () => toActivityPage(await api.getMySaved(filter, cursor, limit, await location()))),
+      guard(async () => {
+        const page = toActivityPage(await api.getMySaved(filter, cursor, limit, await location()));
+        // The Saved list's cards show a photo whole: a card's head is as tall as its first
+        // photo, known before the page is handed on.
+        await fillCoverShapes(page.items);
+        return page;
+      }),
     getPerson: (userId) => guard(async () => toPublicProfile(await api.getPerson(userId)), true),
     getPersonPosts: (userId, cursor, limit) =>
       guard(

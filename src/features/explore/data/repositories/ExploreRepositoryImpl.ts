@@ -1,5 +1,6 @@
 import { getClientLocationHeader } from '@core/location/deviceLocation';
 import { bboxParam } from '@core/maps/geo';
+import { fillCoverShapes } from '@core/media/photoShapes';
 import { endPlacesSession, placeDetails, searchCities } from '@core/places';
 
 import type { ExploreRepository } from '../../domain/repositories/ExploreRepository';
@@ -83,18 +84,25 @@ export function createExploreRepository(
       }, 'report'),
     listInterests: () => guard(async () => (await api.listInterests()).map(toInterest)),
     getFeed: (type, cursor, limit) =>
-      guard(async () => toPostsPage(await api.getFeed(type, cursor, limit, await getClientLocationHeader()))),
+      guard(async () => {
+        const page = toPostsPage(await api.getFeed(type, cursor, limit, await getClientLocationHeader()));
+        // A card's head is as tall as its first photo: known before the page is handed on.
+        await fillCoverShapes(page.items);
+        return page;
+      }),
     searchPosts: (search, cursor, limit) =>
-      guard(async () =>
-        toPostsPage(
+      guard(async () => {
+        const page = toPostsPage(
           await api.searchPosts(
             { q: search.words, interestIds: search.interestIds, type: search.type },
             cursor,
             limit,
             await getClientLocationHeader(),
           ),
-        ),
-      ),
+        );
+        await fillCoverShapes(page.items);
+        return page;
+      }),
     getPrices: (type) =>
       guard(async () => {
         const headers = await getClientLocationHeader();

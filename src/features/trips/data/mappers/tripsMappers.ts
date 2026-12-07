@@ -6,12 +6,18 @@ import type { AttendeeDto, MyPostDto, PageDto, PostCardDto } from '../dto/tripsD
 
 /** `role` comes from the list the card was read from (see `TripRole`). */
 export function toTripCard(dto: PostCardDto | MyPostDto, role: TripRole): TripCard {
+  // The photos the card shows: those with a card-size copy.
+  const shown = (dto.images ?? []).filter((image) => image?.cardUrl);
   return {
     id: dto.id,
     type: dto.type,
     title: dto.title,
     imageUrl: dto.images?.[0]?.cardUrl ?? null,
-    images: (dto.images ?? []).map((image) => image.cardUrl).filter(Boolean),
+    imageThumbUrl: shown[0]?.thumbUrl || null,
+    // Read from the smallest copy by the repository (`fillCoverShapes`).
+    imageAspect: null,
+    images: shown.map((image) => image.cardUrl),
+    fullImages: shown.map((image) => image.fullUrl || image.cardUrl),
     // A Plan carries no money (the API refuses it).
     price:
       dto.type !== 'plan' && dto.price

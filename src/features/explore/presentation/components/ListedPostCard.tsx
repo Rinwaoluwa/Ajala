@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { CardPhotos, JoinPill, PostListCard } from '@shared/components';
+import { CardPhotos, JoinPill, PostListCard, type MediaFrame } from '@shared/components';
 import { SCREEN_GUTTER } from '@shared/theme';
 
 import type { ListedPost } from '../../domain/entities/Explore';
@@ -10,8 +10,9 @@ import { exploreCopy, typeLabels } from '../copy';
 /**
  * A post in the Explore list (search results and Meetups Near You): the app's
  * list card (`PostListCard`), the one the home feed's posts are, so a post
- * looks the same in both places. Its photos at the head when it has any, the
- * type's tag, the title, the price when it has one, when and where, and Join.
+ * looks the same in both places. Its photos at the head when it has any, in a
+ * frame the first one's own shape (never taller than it is wide), the type's
+ * tag, the title, the price when it has one, when and where, and Join.
  * A quick look: the host's words are on the post.
  *
  * What it leaves off the feed's card:
@@ -19,8 +20,9 @@ import { exploreCopy, typeLabels } from '../copy';
  *     and both are a tap away on the post.
  *   - The menu: there is nothing to hide in a list that was asked for.
  *
- * A photo opens the post here, as the rest of the card does (the feed opens it
- * full screen). Its photos are still swiped between on the card.
+ * A photo opens full screen, where it can be zoomed, as it does on Home
+ * (product, 3 Dec; it opened the post before). The rest of the card opens the
+ * post.
  *
  * Join is the quick RSVP every card has (`JoinPill`), in Explore's words: a
  * private post says Join too.
@@ -29,12 +31,15 @@ function ListedPostCardComponent({
   post,
   mine,
   onPress,
+  onOpenPhoto,
   onBeforeRsvp,
 }: {
   post: ListedPost;
   /** The reader's own post: it says Hosting, never Join. */
   mine: boolean;
   onPress: () => void;
+  /** A photo tapped: which one, and where it is drawn, for the viewer to grow it from. */
+  onOpenPhoto: (post: ListedPost, index: number, from: MediaFrame) => void;
   /** Asked before a first RSVP; resolve true to go ahead. */
   onBeforeRsvp: () => Promise<boolean>;
 }) {
@@ -53,9 +58,11 @@ function ListedPostCardComponent({
         post.images.length > 0 ? (
           <CardPhotos
             images={post.images}
+            aspect={post.imageAspect}
+            placeholder={post.imageThumbUrl}
             // The list is the screen less its margins, and the card its own hairline each side.
             width={screen - SCREEN_GUTTER * 2 - 2}
-            onOpen={onPress}
+            onOpen={(index, from) => onOpenPhoto(post, index, from)}
             label={post.title}
           />
         ) : null

@@ -39,6 +39,13 @@ export type PostCard = {
   title: string;
   /** The 800px card image, or null when the post has none. */
   imageUrl: string | null;
+  /** The first photo's smallest copy (200px), shown while the card's photo loads; null with no photo. */
+  imageThumbUrl: string | null;
+  /**
+   * The first photo's width ÷ height, which the card's head takes its shape from. Null until
+   * it is known: the API sends no sizes, so the repository reads it from the smallest copy.
+   */
+  imageAspect: number | null;
   /**
    * Every photo, in the host's order: `card` (800px) for the feed's strip,
    * `full` for the viewer. Empty when the post has none.

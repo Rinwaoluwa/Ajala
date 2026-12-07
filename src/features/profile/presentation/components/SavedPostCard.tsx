@@ -104,6 +104,8 @@ function SavedPostCardComponent({
         photos.length > 0 ? (
           <CardPhotos
             images={photos}
+            aspect={activity.imageAspect}
+            placeholder={activity.imageThumbUrl}
             // The list is the screen less its small margins, and the card its own hairline each side.
             width={screen - POST_CARD_INSET * 2 - 2}
             onOpen={openPhoto}

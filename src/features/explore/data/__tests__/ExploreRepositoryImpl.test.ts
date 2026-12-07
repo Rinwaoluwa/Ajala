@@ -5,6 +5,13 @@ import { PlacesError, endPlacesSession, placeDetails, searchCities } from '@core
 
 import { createExploreRepository } from '../repositories/ExploreRepositoryImpl';
 
+// A photo's shape is read from the photo itself, on the phone: faked, as three wide to two tall.
+jest.mock('@core/media/photoShapes', () => ({
+  fillCoverShapes: async (items: { imageThumbUrl: string | null; imageAspect: number | null }[]) => {
+    for (const item of items) if (item.imageThumbUrl) item.imageAspect = 1.5;
+  },
+}));
+
 // The place search on the phone, faked: the real one calls Google (or the demo list).
 jest.mock('@core/places', () => {
   const actual = jest.requireActual<typeof import('@core/places/placesTypes')>('@core/places/placesTypes');
@@ -84,7 +91,10 @@ const LISTED = {
   type: 'meetup',
   title: 'Lagos Tech Founders Networking',
   imageUrl: 'https://cdn/card.jpg',
+  imageThumbUrl: 't',
+  imageAspect: 1.5,
   images: ['https://cdn/card.jpg'],
+  fullImages: ['f'],
   startAt: '2026-10-04T18:00:00+01:00',
   placeName: 'The Nest',
   placeId: 'g-nest',
@@ -301,6 +311,11 @@ describe('explore repository', () => {
     const page = await createExploreRepository(request, notice).getFeed('meetup', null, 20);
     expect(page.items.map((p) => p.images)).toEqual([['https://cdn/one.jpg', 'https://cdn/two.jpg'], []]);
     expect(page.items.map((p) => p.imageUrl)).toEqual(['https://cdn/one.jpg', null]);
+    // Full size for the viewer, in the same order; and the first photo's small copy and shape,
+    // which a post without photos has neither of.
+    expect(page.items.map((p) => p.fullImages)).toEqual([['f1', 'f2'], []]);
+    expect(page.items.map((p) => p.imageThumbUrl)).toEqual(['t1', null]);
+    expect(page.items.map((p) => p.imageAspect)).toEqual([1.5, null]);
   });
 
   it("carries a listed post's price for its card, and none for a Plan", async () => {

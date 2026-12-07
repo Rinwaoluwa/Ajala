@@ -303,6 +303,25 @@ These three are related:
   ```
   on `PostCardDto` (and so `MyPostDto`). The app would then ask nothing per card.
 
+### B19. A photo's size, on every photo (3 Dec)
+**Status: Open.**
+
+- **Problem:** a card now shows a post's photo whole, at the photo's own shape (product, 3 Dec), where it used to crop every photo to one banner. To draw a card at the right height the app has to know the first photo's shape before the photo arrives; without it the card changes height as the photo loads and pushes the list about. `PostImageDto` is `{ thumbUrl, cardUrl, fullUrl }` and says nothing of size.
+- **Today:** before it shows a page of a list (Home, Explore's list and search, Trips, Saved), the app downloads the first photo's `thumbUrl` for every post on the page and reads the shape from that (200 px on its long edge, 3 to 11 KB each, measured on staging 3 Dec). That is one extra download per post with a photo, and the page waits for them, up to 1.5 s. A post whose shape has not come by then is drawn square and corrected when its photo loads, which is the jump this is meant to avoid.
+- **Proposal:** the photo's own size on `PostImageDto`, everywhere it is sent:
+  ```ts
+  type PostImageDto = {
+    thumbUrl: string;
+    cardUrl: string;
+    fullUrl: string;
+    /** The photo's own size in pixels, the way up it is shown (after its EXIF rotation). */
+    width: number;
+    height: number;
+  };
+  ```
+  Only width ÷ height is used, so the size of any one copy would do, as long as it is the same for all three. The app would then download nothing to measure and wait for nothing.
+- **Also, smaller: a card copy sized by its width.** The card copy is 800 px on its *long* edge, so an upright photo's is only 534 to 600 px wide (measured: 534×800 for a 2:3 photo, whose full copy was 801×1200). The card draws it about 1,050 to 1,180 px wide on a 3× phone, close to twice its size, and it looks soft now that the whole photo is on show. A copy sized by width would fix that: 1080 px wide, or the photo's own width when that is less, for every shape. If you would rather not add a size, say so and the app will ask for `fullUrl` for upright photos instead (two to three times the data for those photos).
+
 ---
 
 ## C. Product decisions we need written down (backend + product)

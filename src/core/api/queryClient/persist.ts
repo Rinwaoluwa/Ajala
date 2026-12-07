@@ -41,8 +41,10 @@ export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60_000;
  *   5 (25 Nov): a trip on the Trips tab carries `images` and `price`, for its card.
  *   6 (30 Nov): a trip carries `countryCode`, for its card's "Accra, GH".
  *   7 (30 Nov): a trip and a profile's post carry `formattedAddress`, for the card's area.
+ *   8 (3 Dec): a post in every list carries `imageThumbUrl` and `imageAspect`, and Explore's
+ *     and Trips' carry `fullImages`: the card's photo at its own shape, and the viewer.
  */
-const CACHE_SHAPE = 7;
+const CACHE_SHAPE = 8;
 
 export const queryPersister = createAsyncStoragePersister({
   storage: AsyncStorage,

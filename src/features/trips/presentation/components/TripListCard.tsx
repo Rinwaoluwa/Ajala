@@ -9,6 +9,7 @@ import {
   Text,
   formatCardLongDay,
   formatClock,
+  type MediaFrame,
   type TagTone,
 } from '@shared/components';
 
@@ -20,8 +21,9 @@ import { TravellerDots } from './TravellerDots';
 /**
  * A trip on the Trips tab, on every list: the card a post is on Home
  * (`PostListCard`, product 25 Nov), so a post looks the same wherever it is
- * listed. Its photos at the head when it has any, the type's tag, the title,
- * the price when it has one, and when and where.
+ * listed. Its photos at the head when it has any, in a frame the first one's own
+ * shape (never taller than it is wide), the type's tag, the title, the price
+ * when it has one, and when and where.
  *
  * What is Trips' own:
  *
@@ -32,7 +34,9 @@ import { TravellerDots } from './TravellerDots';
  *   - **Who is joining and "View trip"** at its foot, where the feed's card has
  *     Comment and the bookmark: up to three faces (`TravellerDots`), "3
  *     joining" ("9 travellers" on one I went to), and the link. The whole foot
- *     opens the trip, as the rest of the card does. A photo opens it too.
+ *     opens the trip, as the rest of the card does. A photo opens full screen,
+ *     where it can be zoomed, as it does on Home (product, 3 Dec; it opened
+ *     the trip before).
  *   - **When**, for a trip over several days or one that repeats: the span
  *     ("18–20 Oct") in the day's place, and how often after the time
  *     ("Sunday, 6 December at 6:00 PM · Weekly"). A trip of one day is dated
@@ -57,7 +61,16 @@ function whenOf(trip: TripCard): { day: string; time: string | null } | null {
   return { day, time: [formatClock(trip.startAt), repeats].filter(Boolean).join(' · ') || null };
 }
 
-function TripListCardComponent({ trip, onOpen }: { trip: TripCard; onOpen: () => void }) {
+function TripListCardComponent({
+  trip,
+  onOpen,
+  onOpenPhoto,
+}: {
+  trip: TripCard;
+  onOpen: () => void;
+  /** A photo tapped: which one, and where it is drawn, for the viewer to grow it from. */
+  onOpenPhoto: (trip: TripCard, index: number, from: MediaFrame) => void;
+}) {
   const { width: screen } = useWindowDimensions();
   const tag = statusTag(trip);
   // Somewhere I went had me in it, whatever the count says.
@@ -80,9 +93,12 @@ function TripListCardComponent({ trip, onOpen }: { trip: TripCard; onOpen: () =>
         trip.images.length > 0 ? (
           <CardPhotos
             images={trip.images}
+            // Read with care: a trip saved before 3 Dec has neither.
+            aspect={trip.imageAspect ?? null}
+            placeholder={trip.imageThumbUrl ?? null}
             // The list is the screen less its small margins, and the card its own hairline each side.
             width={screen - POST_CARD_INSET * 2 - 2}
-            onOpen={onOpen}
+            onOpen={(index, from) => onOpenPhoto(trip, index, from)}
             label={trip.title}
           />
         ) : null

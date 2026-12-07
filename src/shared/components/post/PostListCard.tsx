@@ -11,7 +11,7 @@ import { fontFamily, textStyles } from '@shared/theme';
 import { useTypeColors, type TypeColorKey } from '@shared/theme/postTypeColors';
 
 import { SkeletonBlock } from '../feedback/Skeleton';
-import { CARD_PHOTOS_ASPECT } from '../media/CardPhotos';
+import { CARD_PHOTOS_ASPECT } from '../media/cardPhotoFrame';
 import { Text } from '../ui/Text';
 import { formatCardLongDay, formatClock, placeLine, whenLine } from './formatPost';
 

@@ -24,6 +24,8 @@ const act = (over: Partial<ProfileActivity> = {}): ProfileActivity => ({
   type: 'meetup',
   title: `Activity ${n}`,
   imageUrl: null,
+  imageThumbUrl: null,
+  imageAspect: null,
   images: [],
   startAt: `2026-0${(n % 9) + 1}-10T10:00:00Z`,
   placeName: null,

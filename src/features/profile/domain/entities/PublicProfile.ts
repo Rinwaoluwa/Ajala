@@ -43,6 +43,14 @@ export type ProfileActivity = {
   type: PostKind;
   title: string;
   imageUrl: string | null;
+  /** The first photo's smallest copy (200px), shown while the card's photo loads; null with no photo. */
+  imageThumbUrl: string | null;
+  /**
+   * The first photo's width ÷ height, which the Saved card's head takes its shape from. Null
+   * until it is known: the API sends no sizes, so the repository reads it from the smallest
+   * copy, for the Saved list (the profile's other lists draw a small square and do not need it).
+   */
+  imageAspect: number | null;
   /**
    * Every photo, in the host's order: `card` for a card's head, `full` for the
    * viewer. Empty when the post has none.

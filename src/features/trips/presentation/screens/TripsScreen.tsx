@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import {
   EmptyState,
   LoadingRing,
   NoteCard,
+  PhotoViewer,
   PillTabs,
   POST_CARD_INSET,
   PostListCardSkeleton,
@@ -19,6 +20,7 @@ import {
   useListEntrance,
   useReportListScroll,
   useOnSignal,
+  type MediaFrame,
 } from '@shared/components';
 import { haptics } from '@shared/feedback/haptics';
 import { useTheme } from '@shared/hooks/useTheme';
@@ -104,13 +106,25 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
   // The first cards rise in once per tab, never again as the list re-mounts rows.
   const enter = useListEntrance(list.items.length > 0);
 
+  // One viewer for the whole list: the tapped photo, and where it is drawn, to grow from.
+  const [viewing, setViewing] = useState<{ trip: TripCard; index: number; from: MediaFrame } | null>(null);
+  const openPhoto = useCallback(
+    (trip: TripCard, index: number, from: MediaFrame) => setViewing({ trip, index, from }),
+    [],
+  );
+  // Read with care: a trip saved before 3 Dec has no full-size photos, and opens its card-size ones.
+  const viewed = useMemo(
+    () => (viewing ? (viewing.trip.fullImages?.length ? viewing.trip.fullImages : viewing.trip.images) : []),
+    [viewing],
+  );
+
   const renderItem = useCallback(
     ({ item, index }: { item: TripCard; index: number }) => (
       <Animated.View entering={enter(index)}>
-        <TripListCard trip={item} onOpen={() => onOpenTrip(item.id)} />
+        <TripListCard trip={item} onOpen={() => onOpenTrip(item.id)} onOpenPhoto={openPhoto} />
       </Animated.View>
     ),
-    [onOpenTrip, enter],
+    [onOpenTrip, enter, openPhoto],
   );
 
   const passportNote = (
@@ -260,6 +274,17 @@ export function TripsScreen({ onOpenTrip, onExplore, toTopSignal }: TripsScreenP
           }
         />
       )}
+      {/* The tapped photo grows from its place in the list (`origin`); the card-size copies
+          already on screen are what grows, and hold each page until its full size has loaded. */}
+      <PhotoViewer
+        isPresented={viewing !== null}
+        images={viewed}
+        previews={viewing?.trip.images}
+        initialIndex={viewing?.index ?? 0}
+        origin={viewing?.from ?? null}
+        label={viewing?.trip.title}
+        onDismiss={() => setViewing(null)}
+      />
     </Screen>
   );
 }

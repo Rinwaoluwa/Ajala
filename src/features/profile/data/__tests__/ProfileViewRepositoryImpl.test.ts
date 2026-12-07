@@ -8,6 +8,13 @@ jest.mock('@core/location/deviceLocation', () => ({
   getClientLocationHeader: async () => ({ 'X-Client-Location': '6.453,3.396' }),
 }));
 
+// A photo's shape is read from the photo itself, on the phone: faked, as three wide to two tall.
+jest.mock('@core/media/photoShapes', () => ({
+  fillCoverShapes: async (items: { imageThumbUrl: string | null; imageAspect: number | null }[]) => {
+    for (const item of items) if (item.imageThumbUrl) item.imageAspect = 1.5;
+  },
+}));
+
 type Call = {
   method: string;
   path: string;
@@ -125,11 +132,21 @@ describe('ProfileViewRepository over the API', () => {
         { card: 'one.jpg', full: 'one-full.jpg' },
         { card: 'two.jpg', full: 'two.jpg' },
       ],
+      // For the card's head: the first photo's smallest copy, and the shape read from it.
+      imageThumbUrl: 't1',
+      imageAspect: 1.5,
       price: { amountCents: 500000, currency: 'NGN', exponent: 2 },
       rsvpState: 'going',
       visibility: 'private',
     });
-    expect(items[1]).toMatchObject({ images: [], price: null, rsvpState: 'none', visibility: 'open' });
+    expect(items[1]).toMatchObject({
+      images: [],
+      imageThumbUrl: null,
+      imageAspect: null,
+      price: null,
+      rsvpState: 'none',
+      visibility: 'open',
+    });
     expect(items[2]?.price).toBeNull();
   });
 
@@ -151,6 +168,8 @@ describe('ProfileViewRepository over the API', () => {
     expect(page.items[0]).toMatchObject({
       title: 'A weekend in Barcelona',
       imageUrl: 'card.jpg',
+      // Only the Saved list's cards show a photo whole: no other list waits to measure one.
+      imageAspect: null,
       photoCount: 1,
     });
     expect(page.nextCursor).toBe('20');

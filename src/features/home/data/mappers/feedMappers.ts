@@ -8,14 +8,17 @@ import type { FeedPageDto, MeTravelDto, PostCardDto } from '../dto/feedDtos';
 /** Smallest unit to display amount (spec §1.5): amountCents / 10 ** exponent. */
 export function toPostCard(dto: PostCardDto): PostCard {
   const image = dto.images?.[0];
+  // The photos the card shows: those with a card-size copy.
+  const shown = (dto.images ?? []).filter((i) => i?.cardUrl);
   return {
     id: dto.id,
     type: dto.type,
     title: dto.title,
     imageUrl: image?.cardUrl ?? null,
-    images: (dto.images ?? [])
-      .filter((i) => i?.cardUrl)
-      .map((i) => ({ card: i.cardUrl, full: i.fullUrl || i.cardUrl })),
+    imageThumbUrl: shown[0]?.thumbUrl || null,
+    // Read from the smallest copy by the repository (`fillCoverShapes`).
+    imageAspect: null,
+    images: shown.map((i) => ({ card: i.cardUrl, full: i.fullUrl || i.cardUrl })),
     startAt: dto.startAt ?? null,
     endAt: dto.endAt ?? null,
     recurrence: dto.recurrence?.frequency ?? null,

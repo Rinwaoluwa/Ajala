@@ -1,4 +1,5 @@
 import { getClientLocationHeader } from '@core/location/deviceLocation';
+import { fillCoverShapes } from '@core/media/photoShapes';
 import { cityAt, endPlacesSession, placeDetails, searchCities } from '@core/places';
 
 import type { FeedRepository } from '../../domain/repositories/FeedRepository';
@@ -40,11 +41,19 @@ export function createFeedRepository(request: FeedRequest): FeedRepository {
 
   return {
     getFeed: (filter, cursor, limit) =>
-      guard(async () => toFeedPage(await api.getFeed(filter, cursor, limit, await getClientLocationHeader()))),
+      guard(async () => {
+        const page = toFeedPage(await api.getFeed(filter, cursor, limit, await getClientLocationHeader()));
+        // A card's head is as tall as its first photo: known before the page is handed on, so
+        // no card changes height once it is on screen.
+        await fillCoverShapes(page.items);
+        return page;
+      }),
     getPost: (postId) =>
       guard(async () => {
         try {
-          return toPostCard(await api.getPost(postId, await getClientLocationHeader()));
+          const post = toPostCard(await api.getPost(postId, await getClientLocationHeader()));
+          await fillCoverShapes([post]);
+          return post;
         } catch (e) {
           // Not this person's to read any more: an answer, not a failure.
           if (isApiError(e) && GONE.has(e.code)) return null;
