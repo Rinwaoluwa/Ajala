@@ -4,12 +4,14 @@ import type { PostType } from '../domain/entities/Explore';
 /** Every word Explore shows, in one place. */
 export const exploreCopy = {
   map: {
-    // The field on the map. Its Search key opens the Explore list on what was typed (`MapSearchBar`).
+    // The field on the map. Its Search key takes the map to what the words find and lists it in
+    // the drawer that comes up (`MapSearchBar`, `SearchDrawer`).
     searchPlaceholder: 'Search activities...',
+    // The status line while that search is on its way.
+    searching: 'Searching…',
     // What follows is the wording of the results that were listed under the field as it was
     // typed in (`RESULTS_HERE`, off).
     activitiesHeading: 'Activities',
-    searching: 'Searching…',
     // Search looks within 30 km of where the feed looks (spec §2.18): said, so nothing found is understood.
     noActivities: (words: string) => `No activities for “${words}” within 30 km.`,
     activitiesFailed: "Couldn't search right now.",
@@ -118,6 +120,18 @@ export const exploreCopy = {
     sentTitle: 'Thanks for telling us',
     sentBody: "We'll review this activity. If it breaks our rules, we'll act on it.",
     sentAction: 'Done',
+  },
+  // What a search from the map's field found, in the drawer over the foot of the map (`SearchDrawer`).
+  results: {
+    // The drawer's head when there is nothing to count: nothing was found, or the search failed.
+    title: 'Results',
+    // The count. "20+" while there are more pages to ask for: the server gives no total.
+    found: (count: number, more: boolean) =>
+      more ? `${count}+ activities` : count === 1 ? '1 activity' : `${count} activities`,
+    close: 'Close results',
+    // Read out for the drawer's handle: what a tap on it does.
+    expand: 'Show more of the results',
+    collapse: 'Show more of the map',
   },
   list: {
     title: 'Explore',

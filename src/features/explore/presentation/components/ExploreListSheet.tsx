@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { memo, useCallback, useState, type ReactNode } from 'react';
 import { Keyboard, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -70,9 +70,9 @@ import { RsvpNoticeDialog } from './RsvpNoticeDialog';
  * tapped, and leaves it alone when the sheet closes only to show a result and
  * opens again on the way back, so a search and its results are still there.
  *
- * `search` is the search it opens on (`ListSearch`), when the map's field hands
- * one over: the words typed there are in the box and what they find is listed.
- * Without one it opens on its browse page (View List).
+ * It always opens on its browse page. A search from the map's own field does
+ * not come here: its results go on the map and in the drawer over it
+ * (`SearchDrawer`, which lists them with this file's `Results`).
  *
  * A post is the card it is on Home (`ListedPostCard`): its photos when it has
  * any, the type's tag, the title, the price, when and where, and Join.
@@ -83,18 +83,9 @@ import { RsvpNoticeDialog } from './RsvpNoticeDialog';
  * drawn (the sheet's content is mounted only while the sheet is).
  */
 
-/**
- * A search handed to the list as it opens (the Search key on the map's field):
- * the words typed there. Two characters or more are searched for at once.
- * Fewer cannot be (spec §2.18): they are put in the box, with the keyboard up,
- * to be carried on with.
- */
-export type ListSearch = { words: string };
-
 export function ExploreListSheet({
   isPresented,
   session,
-  search = null,
   onDismiss,
   onOpenMeetup,
   interestId,
@@ -103,8 +94,6 @@ export function ExploreListSheet({
   isPresented: boolean;
   /** Changes when the list is opened anew (not when it comes back from a result). */
   session: number;
-  /** The search to open on. Read when the list is opened anew. */
-  search?: ListSearch | null;
   onDismiss: () => void;
   onOpenMeetup: (id: string, type: PostType) => void;
   /** The interest the map is showing; null is all of them. */
@@ -114,7 +103,6 @@ export function ExploreListSheet({
   return (
     <ListFlow
       key={session}
-      startWith={search}
       isPresented={isPresented}
       onDismiss={onDismiss}
       onOpenMeetup={onOpenMeetup}
@@ -125,14 +113,12 @@ export function ExploreListSheet({
 }
 
 function ListFlow({
-  startWith,
   isPresented,
   onDismiss,
   onOpenMeetup,
   interestId,
   onInterestChange,
 }: {
-  startWith: ListSearch | null;
   isPresented: boolean;
   onDismiss: () => void;
   onOpenMeetup: (id: string, type: PostType) => void;
@@ -141,23 +127,12 @@ function ListFlow({
 }) {
   const theme = useTheme();
   const copy = exploreCopy.list;
-  // Opened on a search from the map's field: its words, when they are enough to search for.
-  const [handed] = useState(() => {
-    if (!startWith) return null;
-    const read = readSearch(startWith.words);
-    return read.kind === 'ready' ? { words: read.words } : null;
-  });
-  // Too few to search for (one character): they go in the box to be carried on with.
-  const [carried] = useState(() => (startWith && !handed ? startWith.words.trim() : ''));
-  // Then the box takes the keyboard as the sheet comes up. Once only, so the keyboard does
-  // not come back with the sheet after a result has been opened and left.
-  const [focusOnOpen, setFocusOnOpen] = useState(carried !== '');
   /** What is in the box now. */
-  const [draft, setDraft] = useState(handed?.words ?? carried);
+  const [draft, setDraft] = useState('');
   /** The words last run; null while nothing has been searched. */
-  const [words, setWords] = useState<string | null>(handed?.words ?? null);
+  const [words, setWords] = useState<string | null>(null);
   /** Search is open: the box has been tapped, or there are results. */
-  const [searching, setSearching] = useState(handed !== null || carried !== '');
+  const [searching, setSearching] = useState(false);
   // The box keeps its own text and starts with `draft`; it is made anew (a new key) to empty it
   // or to put a past search in it. It also starts with `draft` when the sheet comes back.
   const [fieldKey, setFieldKey] = useState(0);
@@ -168,15 +143,6 @@ function ListFlow({
   // For the text cards' Join: whose posts are the reader's own, and the notice before a first RSVP.
   const myId = useMe().data?.id ?? null;
   const gate = useRsvpGate();
-  // A search handed over is a search run: it is kept with the recent ones like any other.
-  const { add: addRecent } = recent;
-  const handedWords = handed?.words ?? null;
-  useEffect(() => {
-    if (handedWords) addRecent(handedWords);
-    // Once, on opening. `addRecent` is a new function each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // One viewer for the whole list: the tapped photo, and where it is drawn, to grow from.
   const [viewing, setViewing] = useState<{ post: ListedPost; index: number; from: MediaFrame } | null>(null);
   const openPhoto = useCallback(
@@ -235,13 +201,9 @@ function ListFlow({
           defaultValue={draft}
           onChangeText={change}
           onSubmitEditing={() => run(draft)}
-          autoFocus={focusOnOpen}
           // Search stays open until Cancel: putting the keyboard away (a drag on the
           // list does) is not leaving it.
-          onFocus={() => {
-            setSearching(true);
-            setFocusOnOpen(false);
-          }}
+          onFocus={() => setSearching(true)}
           maxLength={SEARCH_MAX}
           autoCorrect={false}
           autoCapitalize="none"
@@ -541,8 +503,15 @@ function NothingFound({ title, body, onClear }: { title: string; body: string; o
   );
 }
 
-/** Activities found, one full-width card each, with "Show more" at the end. */
-function Results({
+/**
+ * Activities found, one full-width card each, with "Show more" at the end.
+ * Listed here under the list's own search box, and in the drawer over the map
+ * for a search from the map's field (`SearchDrawer`).
+ *
+ * Memoised for the drawer's sake: it is brought up while the map's camera is
+ * flying, and drawing every card again then would hold the flight up.
+ */
+export const Results = memo(function Results({
   words,
   search,
   myId,
@@ -550,6 +519,7 @@ function Results({
   onOpen,
   onOpenPhoto,
   onClear,
+  onCardLayout,
 }: {
   words: string;
   search: ReturnType<typeof useSearchPosts>;
@@ -558,6 +528,8 @@ function Results({
   onOpen: (id: string, type: PostType) => void;
   onOpenPhoto: OpenPhoto;
   onClear: () => void;
+  /** How far down the list a card is, each time it is laid out: for bringing one into view. */
+  onCardLayout?: (id: string, top: number) => void;
 }) {
   const copy = exploreCopy.list;
   if (search.loading) {
@@ -586,7 +558,11 @@ function Results({
   return (
     <Animated.View entering={FadeIn.duration(180)} style={{ gap: 12 }}>
       {search.items.map((post, index) => (
-        <Animated.View key={post.id} entering={index < 3 ? enterRise(index * 60) : undefined}>
+        <Animated.View
+          key={post.id}
+          entering={index < 3 ? enterRise(index * 60) : undefined}
+          onLayout={onCardLayout ? (e) => onCardLayout(post.id, e.nativeEvent.layout.y) : undefined}
+        >
           <ListedCard
             post={post}
             myId={myId}
@@ -614,7 +590,7 @@ function Results({
       ) : null}
     </Animated.View>
   );
-}
+});
 
 /** The page before any search: the interests, then the meetups nearby (for the one chosen, if any). */
 function Browse({

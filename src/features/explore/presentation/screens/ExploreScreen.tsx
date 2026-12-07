@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useIsFocused } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeIn, FadeOut, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getCurrentCoordinates } from '@core/location/deviceLocation';
@@ -35,31 +35,43 @@ import { SCREEN_GUTTER } from '@shared/theme';
 
 import { useSubscription } from '@features/payment';
 
-import type { Bbox, ListedPost, PlaceLocation, PostPreview, PostType } from '../../domain/entities/Explore';
+import type {
+  Bbox,
+  ListedPost,
+  MapPin as Pin,
+  PlaceLocation,
+  PostPreview,
+  PostType,
+} from '../../domain/entities/Explore';
 import {
   NO_FILTERS,
   filtersActive,
   maxBboxSpan,
   needsPrices,
+  readSearch,
   type MapFilters,
   type ReportReasonKey,
   type RsvpAction,
 } from '../../domain/rules/exploreRules';
 import { FilterSheet } from '../components/FilterSheet';
 import { InterestChips } from '../components/InterestChips';
-import { ExploreListSheet, type ListSearch } from '../components/ExploreListSheet';
+import { ExploreListSheet } from '../components/ExploreListSheet';
 import { MapButton } from '../components/MapButton';
 import { MapSearchBar } from '../components/MapSearchBar';
+import { DRAWER_REST } from '../components/mapDrawerMotion';
 import { MiniPostCard, miniCardEntering, miniCardExiting } from '../components/MiniPostCard';
 import { PinMarker } from '../components/PinMarker';
 import { ReportActivityDialog } from '../components/ReportActivityDialog';
 import { RsvpNoticeDialog } from '../components/RsvpNoticeDialog';
+import { SearchDrawer, type SearchDrawerHandle } from '../components/SearchDrawer';
 import { exploreCopy, exploreErrorMessages, typeLabels } from '../copy';
 import { useJoinPost } from '../hooks/useJoinPost';
 import { useMapPins } from '../hooks/useMapPins';
 import { usePostPreview } from '../hooks/usePostPreview';
+import { useRecentSearches } from '../hooks/useRecentSearches';
 import { useReportPost } from '../hooks/useReportPost';
 import { useRsvpNotice } from '../hooks/useRsvpNotice';
+import { useSearchPosts } from '../hooks/useSearchPosts';
 
 /**
  * The Explore tab (Figma Explore map, light and dark; API map §7): the map
@@ -70,12 +82,25 @@ import { useRsvpNotice } from '../hooks/useRsvpNotice';
  * that interest and eases to frame its posts in the person's area. Tapping
  * through several quickly asks and moves once, for the last one.
  *
- * Over it: the city search and the filter button, the interest chips ("All
+ * Over it: the search field and the filter button, the interest chips ("All
  * interests" and the person's own; a chosen one draws the posts with it, from
  * the post search), the map
  * controls on the right (locate me, map style, "Happening today"), and View List,
  * which opens the Explore sheet. Tapping a pin opens its mini card above the tab
  * bar; joining from it shows "Before you RSVP" the first time.
+ *
+ * Searching from the field takes the map to what is found (product, 7 Dec; the
+ * feature's README has the study behind it). While the search is on its way
+ * the status line says so. When it is answered, what it found becomes the
+ * map's pins, the camera flies to them (`flyTo`: back, across and down, the
+ * way Snap Map goes to a place that was searched for), framed in the upper
+ * part of the map, and as it lands a drawer comes up over the lower half with
+ * the same results listed (`SearchDrawer`). The map above the drawer is still
+ * the person's to move, and tapping one of its pins brings that result's card
+ * to the top of the drawer. The search ends when the drawer is closed, its
+ * words are changed or cleared, or an interest is chosen: the map's own pins
+ * come back. A search is by its words alone: the chosen interest is let go
+ * when one starts, and the date and price filters are not applied to it.
  *
  * The map starts where the phone is; pins load for the box the map settles on.
  * The server says where it looks (`origin`): when that is somewhere else — a
@@ -96,6 +121,8 @@ const CONTROLS_LIFT = 168;
 const WORLD: MapRegion = regionAround(0, 0, 60);
 /** How much of the map shows round an activity chosen from the search: a few streets each way. */
 const FOUND_SPAN = 0.03;
+/** Kept clear round what a search found, in points: half a pin and the tag over it. */
+const PIN_ROOM = 20;
 
 export type ExploreScreenProps = {
   /** `type`, when known: the post page then names a locked Plan as a Plan. */
@@ -104,6 +131,11 @@ export type ExploreScreenProps = {
   onTeleport: () => void;
   /** Changes when the Explore tab is tapped while Explore is in front: the map goes back to where the person is. */
   toStartSignal?: number;
+  /**
+   * Kept at how far up from the foot of the screen the results drawer reaches, in points. The
+   * drawer goes in front of the tab bar, which is the layout's to draw: the bar gives way by this.
+   */
+  footCover?: SharedValue<number>;
 };
 
 /**
@@ -119,7 +151,7 @@ const INTEREST_FLY_MS = 650;
 const originKey = (o: { lat: number; lng: number; source: string }) =>
   `${o.source}:${o.lat.toFixed(3)},${o.lng.toFixed(3)}`;
 
-export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: ExploreScreenProps) {
+export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal, footCover }: ExploreScreenProps) {
   const glass = useLiquidGlass();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -138,8 +170,6 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
   // Changes each time View List is tapped: the list starts afresh. It is left alone when the
   // list closes only to show a result, so the search is still there on the way back.
   const [listSession, setListSession] = useState(0);
-  // The search the list opens on, when the map's field hands one over; none from View List.
-  const [listSearch, setListSearch] = useState<ListSearch | null>(null);
   // A result was opened from the list: coming back lands on the list, not the map.
   const backToList = useRef(false);
   useFocusEffect(
@@ -153,12 +183,29 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
   const [noticeFor, setNoticeFor] = useState<PostPreview | null>(null);
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [reportSent, setReportSent] = useState(false);
+  // The words searched for from the map's field. Until the search is ended, what they find
+  // is what the map's pins are, and is listed in the drawer.
+  const [searched, setSearched] = useState<string | null>(null);
+  // The results drawer, and whether it has been brought up. It comes up as the camera lands on
+  // what was found, told by its handle and not by state here: see `SearchDrawer` for why.
+  const drawer = useRef<SearchDrawerHandle>(null);
+  const drawerUp = useRef(false);
+  // The words whose drawer is on its way down. Their search ends when it has gone, and only
+  // theirs: another may have been run by then.
+  const closing = useRef<string | null>(null);
+  // The result whose pin was tapped: its card is brought to the top of the drawer. `tap`
+  // counts the taps, so the same pin tapped again brings it back.
+  const [shownResult, setShownResult] = useState<{ id: string; tap: number } | null>(null);
+  // One character was searched for: the status line asks for more.
+  const [searchTooShort, setSearchTooShort] = useState(false);
 
   // The chips show `interestId` at once; the map asks for `shownInterest`, which follows once
   // the chips have been left alone (see INTEREST_SETTLE_MS).
   const shownInterest = useDebouncedValue(interestId, INTEREST_SETTLE_MS);
   const reduceMotion = useReducedMotion();
   const pins = useMapPins(bbox, null, filters, null, shownInterest);
+  const found = useSearchPosts(searched);
+  const recentSearches = useRecentSearches();
   const preview = usePostPreview(selectedId);
   const joining = useJoinPost();
   const notice = useRsvpNotice();
@@ -230,9 +277,122 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownInterest, answered, interestPins, reduceMotion]);
 
-  // The Explore tab tapped while on Explore: the map back on where the person is, any open card closed.
+  // A search from the map's field. On its way (`searching`), nothing on the map changes but
+  // the status line. Answered, what it found is the map's pins: the ones with a place.
+  const searching = searched !== null && found.loading;
+  const searchAnswered = searched !== null && !found.loading && !found.error;
+  const foundPins = useMemo<Pin[]>(
+    () =>
+      found.items.flatMap((post) =>
+        post.lat === null || post.lng === null
+          ? []
+          : [{ id: post.id, type: post.type, lat: post.lat, lng: post.lng, title: post.title, startAt: post.startAt ?? '' }],
+      ),
+    [found.items],
+  );
+  const shownPins = searchAnswered ? foundPins : pins.pins;
+  // The results drawer is there, up or about to be: what is under it is not read out.
+  const resultsOnMap = searched !== null && !searching;
+  // What the search field and the chips cover at the head of the map, at the default text size;
+  // and where the chips really end, down from the top of the screen, which is further at a
+  // large one. What a search finds is framed under whichever is lower.
+  const mapTop = insets.top + 110;
+  const chips = useRef<View>(null);
+  const chipsEnd = useRef(0);
+  // How much of the screen the results drawer takes at rest: the map is framed in the rest.
+  const { height: screenHeight } = useWindowDimensions();
+  const drawerRest = Math.round(screenHeight * DRAWER_REST);
+
+  // The search answered: the camera flies to what it found, framed in the part of the map the
+  // drawer will leave, and the drawer comes up as it lands. Once per answer: after that the
+  // map is the person's to move ("Show more" adds pins and moves nothing). With nothing to
+  // fly to (nothing found, or none of it with a place) the drawer comes up where the map is,
+  // and says so.
+  const flown = useRef<string | null>(null);
+  const searchFailed = found.error !== null;
+  useEffect(() => {
+    if (searched === null || searching) {
+      // No answer on the map (none asked for, or one on its way, perhaps again after Travel
+      // has moved where search looks): the next one is flown to.
+      flown.current = null;
+      drawerUp.current = false;
+      closing.current = null;
+      return;
+    }
+    const raise = () => {
+      drawerUp.current = true;
+      // Up (again): no longer on its way down.
+      closing.current = null;
+      drawer.current?.bringUp();
+    };
+    if (searchFailed) {
+      // The drawer comes up where the map is and says the search failed. It is not counted as
+      // flown to: tried again from there and answered, the camera goes to what was found.
+      raise();
+      return;
+    }
+    if (flown.current === searched) return;
+    flown.current = searched;
+    const words = searched;
+    // Still this search: it may have been ended, or run again with other words, on the way.
+    const bringUp = () => {
+      if (flown.current === words) raise();
+    };
+    const region = regionCovering(
+      foundPins.map((pin) => ({ latitude: pin.lat, longitude: pin.lng })),
+      { around: origin ? { latitude: origin.lat, longitude: origin.lng } : null },
+    );
+    const canvas = map.current;
+    if (!region || !canvas) {
+      bringUp();
+      return;
+    }
+    canvas.flyTo(region, {
+      // Room for a pin and its tag inside what is clear, so none is cut by the chips or the drawer.
+      clear: { top: Math.max(mapTop, chipsEnd.current) + PIN_ROOM, bottom: drawerRest + PIN_ROOM },
+      animated: !reduceMotion,
+      onArriving: bringUp,
+    });
+    // `origin` is a new object on every render; where it is only matters at the moment of flying.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searched, searching, searchFailed, foundPins, mapTop, drawerRest, reduceMotion]);
+
+  // The drawer has gone down: the search it was closing ends, and only that one (another may
+  // have been run by then).
+  const drawerClosed = () => {
+    const words = closing.current;
+    closing.current = null;
+    setShownResult(null);
+    setSearched((now) => (now === words ? null : now));
+  };
+  // The search over. With the drawer up, it goes down first and takes the search with it when
+  // it has gone (`drawerClosed`), so its list is still there on the way down, and nothing here
+  // is drawn again until then: the drawer starts down the moment it is asked to. With none up
+  // yet, the search simply ends.
+  const endSearch = () => {
+    setSearchTooShort(false);
+    if (closing.current !== null && closing.current === searched) {
+      // Asked again while the drawer is on its way down: the search ends now, not when it has
+      // gone. (Should the drawer ever fail to say it has gone, this is also the way out.)
+      drawerClosed();
+      return;
+    }
+    const up = drawer.current;
+    if (drawerUp.current && up) {
+      drawerUp.current = false;
+      closing.current = searched;
+      up.close();
+    } else {
+      setShownResult(null);
+      setSearched(null);
+    }
+  };
+
+  // The Explore tab tapped while on Explore: the map back on where the person is, any open card
+  // closed and any search ended.
   useOnSignal(toStartSignal, () => {
     setSelectedId(null);
+    if (searched !== null) endSearch();
     void locate();
   });
 
@@ -243,14 +403,43 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
     setSelectedId(id);
   };
 
-  // The list, opened anew: from View List on its browse page, or on the search the map's
-  // field hands over (its Search key).
-  const openList = (search: ListSearch | null) => {
-    // Whatever card was up goes: the list is about to cover it, and a search starts clean.
+  // The list, opened anew (View List), on its browse page.
+  const openList = () => {
+    // Whatever card was up goes: the list is about to cover it.
     select(null);
-    setListSearch(search);
     setListSession((n) => n + 1);
     setListOpen(true);
+  };
+
+  // The Search key on the map's field. Two characters or more are searched for (spec §2.18);
+  // one is too few, and the status line says so.
+  const runSearch = (typed: string) => {
+    const read = readSearch(typed);
+    if (read.kind !== 'ready') {
+      setSearchTooShort(read.kind === 'tooShort');
+      return;
+    }
+    setSearchTooShort(false);
+    // The same words again: they are already what the map shows. If their search failed, it is
+    // tried again, as the drawer's own "Try again" does.
+    if (read.words === searched) {
+      if (found.error) found.retry();
+      return;
+    }
+    // The map is about to show what the field says and nothing else: whatever card was up
+    // goes, and so does a chosen interest.
+    select(null);
+    setInterestId(null);
+    setShownResult(null);
+    // A search run is kept with the recent ones, which the Explore list's own box offers.
+    recentSearches.add(read.words);
+    setSearched(read.words);
+  };
+
+  // One of the found pins tapped: its card comes to the top of the drawer.
+  const showResult = (id: string) => {
+    if (id !== shownResult?.id) haptics.select();
+    setShownResult((was) => ({ id, tap: (was?.tap ?? 0) + 1 }));
   };
 
   // An activity chosen from the search results: the camera goes to it and its card comes up, as
@@ -291,7 +480,14 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
   const bottom = tabBarTop(insets.bottom) + 12;
   const [dockHeight, setDockHeight] = useState(0);
   const reachPlace = origin?.source === 'teleport' && origin.label ? origin.label.split(',')[0] : null;
-  const status: { text: string; action: { label: string; onPress: () => void } | null } | null = pins.error
+  const status: { text: string; action: { label: string; onPress: () => void } | null } | null = searchTooShort
+    ? { text: exploreCopy.list.searchTooShort, action: null }
+    : searched !== null
+      ? // A search has the map: the line is about it alone. Answered, the drawer does the talking.
+        searching
+        ? { text: exploreCopy.map.searching, action: null }
+        : null
+    : pins.error
     ? pins.error === 'noLocation'
       ? {
           text: exploreErrorMessages.noLocation,
@@ -326,23 +522,27 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
             // (so a swipe to it shows the map, not an empty page), and following the phone's
             // position all that time, out of sight, would spend battery on nothing.
             showsUserLocation={inFront}
-            padding={{ top: insets.top + 110, right: 0, bottom, left: 0 }}
+            padding={{ top: mapTop, right: 0, bottom, left: 0 }}
             onRegionSettled={settle}
-            onPressMap={() => select(null)}
+            onPressMap={() => (searchAnswered ? setShownResult(null) : select(null))}
           >
-            {pins.pins.map((pin) => (
-              <MapPin
-                key={pin.id}
-                id={pin.id}
-                latitude={pin.lat}
-                longitude={pin.lng}
-                version={selectedId === pin.id ? 'on' : 'off'}
-                accessibilityLabel={`${typeLabels[pin.type]}: ${pin.title}`}
-                onPress={() => select(pin.id)}
-              >
-                <PinMarker pin={pin} selected={selectedId === pin.id} />
-              </MapPin>
-            ))}
+            {shownPins.map((pin) => {
+              // A found pin's card is in the drawer; any other pin's is the mini card.
+              const chosen = (searchAnswered ? shownResult?.id : selectedId) === pin.id;
+              return (
+                <MapPin
+                  key={pin.id}
+                  id={pin.id}
+                  latitude={pin.lat}
+                  longitude={pin.lng}
+                  version={chosen ? 'on' : 'off'}
+                  accessibilityLabel={`${typeLabels[pin.type]}: ${pin.title}`}
+                  onPress={() => (searchAnswered ? showResult(pin.id) : select(pin.id))}
+                >
+                  <PinMarker pin={pin} selected={chosen} />
+                </MapPin>
+              );
+            })}
           </MapCanvas>
         </Animated.View>
       ) : (
@@ -354,22 +554,45 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
           tab bar) turns to the next page; anywhere else it moves the map. */}
       <PageSwipeZones />
 
-      {/* Search and filter, and under them the type chips and the status line. The layer runs to
-          the foot of the screen and sits over everything else on the map, so the search's
-          results (laid over the chips) are inside it and on top; it takes no touches itself. */}
+      {/* Search and filter, and under them the type chips, the status line and the results
+          drawer. The layer runs to the foot of the screen and sits over everything else on the
+          map, so the drawer (which comes up over the chips, the map's buttons and View List)
+          is inside it and on top; it takes no touches itself. */}
       <View
         pointerEvents="box-none"
         style={{ position: 'absolute', top: insets.top + 8, left: 0, right: 0, bottom: 0, zIndex: 1 }}
       >
         <MapSearchBar
+          searched={searched}
+          onSearch={runSearch}
+          onEdit={(text) => {
+            setSearchTooShort(false);
+            // The words on the map were changed or cleared: they are no longer what it shows.
+            if (searched !== null && text.trim() !== searched) endSearch();
+          }}
           onShowPost={showOnMap}
-          onSeeAll={(words) => openList({ words })}
           onChoose={goTo}
           onOpenFilters={() => setFiltersOpen(true)}
           filtersActive={filtersActive(filters)}
         >
-          <View className="mt-10">
-            <InterestChips value={interestId} onChange={setInterestId} />
+          <View
+            ref={chips}
+            className="mt-10"
+            onLayout={() =>
+              chips.current?.measureInWindow((_x, y, _width, height) => {
+                // Only a real answer is kept: the camera is worked out from it.
+                if (Number.isFinite(y + height)) chipsEnd.current = y + height;
+              })
+            }
+          >
+            <InterestChips
+              value={interestId}
+              onChange={(id) => {
+                // The map shows one thing at a time: an interest chosen ends a search.
+                if (searched !== null) endSearch();
+                setInterestId(id);
+              }}
+            />
           </View>
           {status ? (
             <Animated.View
@@ -398,12 +621,31 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
               </GlassSurface>
             </Animated.View>
           ) : null}
+          {/* Mounted once the search is answered, a moment before it is brought up, so that what
+              is in it is drawn by the time it rises. */}
+          {searched !== null && !searching ? (
+            <SearchDrawer
+              ref={drawer}
+              words={searched}
+              search={found}
+              inFront={inFront}
+              rest={drawerRest}
+              shown={shownResult}
+              onDismiss={endSearch}
+              onClosed={drawerClosed}
+              footCover={footCover}
+              onOpenPost={onOpenPost}
+            />
+          ) : null}
         </MapSearchBar>
       </View>
 
-      {/* Map controls, right side above the card's place. */}
+      {/* Map controls, right side above the card's place. Under the results drawer while a
+          search's results are on the map, so not read out then. */}
       <View
         pointerEvents="box-none"
+        accessibilityElementsHidden={resultsOnMap}
+        importantForAccessibility={resultsOnMap ? 'no-hide-descendants' : 'auto'}
         // Above the card's place, or above the card itself when big text makes it taller.
         style={{
           position: 'absolute',
@@ -432,9 +674,11 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
         />
       </View>
 
-      {/* The mini card, or View List when no pin is open. */}
+      {/* The mini card, or View List when no pin is open. Under the results drawer too. */}
       <View
         pointerEvents="box-none"
+        accessibilityElementsHidden={resultsOnMap}
+        importantForAccessibility={resultsOnMap ? 'no-hide-descendants' : 'auto'}
         style={{ position: 'absolute', left: SCREEN_GUTTER, right: SCREEN_GUTTER, bottom }}
         onLayout={(e) => setDockHeight(e.nativeEvent.layout.height)}
       >
@@ -467,7 +711,7 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
               style={{ borderRadius: 999 }}
             >
               <Pressable
-                onPress={() => openList(null)}
+                onPress={openList}
                 accessibilityRole="button"
                 style={{
                   flexDirection: 'row',
@@ -503,7 +747,6 @@ export function ExploreScreen({ onOpenPost, onTeleport, toStartSignal }: Explore
       <ExploreListSheet
         isPresented={listOpen}
         session={listSession}
-        search={listSearch}
         onDismiss={() => setListOpen(false)}
         // The list is a modal over the whole app, so it steps aside for the screen it opens
         // and comes back when that screen is left.

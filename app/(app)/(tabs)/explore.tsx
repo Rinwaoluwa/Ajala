@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 
 import { ExploreScreen, exploreRoutes } from '@features/explore';
 import { homeRoutes } from '@features/home';
-import { useTabReselects } from '@shared/components';
+import { tabBarCover, useTabReselects } from '@shared/components';
 
 /**
  * The Explore tab: the map of activities around the person (API map §7).
@@ -15,6 +15,9 @@ export default function ExploreRoute() {
   return (
     <ExploreScreen
       toStartSignal={toStart}
+      // A search's results drawer comes up over the foot of the screen, in front of the tab bar:
+      // the bar gives way by how far up the drawer says it reaches.
+      footCover={tabBarCover('explore')}
       onOpenPost={(id, type) => router.push({ pathname: exploreRoutes.post, params: type ? { id, type } : { id } })}
       onTeleport={() => router.push(homeRoutes.travel)}
     />

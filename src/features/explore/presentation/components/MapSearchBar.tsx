@@ -33,19 +33,27 @@ import { MapButton } from './MapButton';
  * The top of the map: "Search activities..." and the filter button beside it.
  *
  * The field is typed in here, on the map, and the keyboard's Search key runs
- * the search: the Explore list (the drawer) opens with the words in its own
- * box and what they find listed (`onSeeAll`; product, 24 Nov). The field is
- * emptied as it hands over: the search carries on in the list, and the map's
- * pins are not narrowed by it. One character is not enough to search for
- * (spec §2.18); it is handed over all the same, and the list asks for more.
- * Nothing typed, nothing happens.
+ * the search (`onSearch`): the screen flies the map to what the words find and
+ * brings their drawer up over the map's foot (product, 7 Dec; from 24 Nov the
+ * Explore list opened over the whole map with them instead). The keyboard goes
+ * and the words stay in the field for as long as their results are on the map
+ * (`searched`): the field is where the search can be read, changed and cleared,
+ * and the drawer never covers it. One character is not enough to search for
+ * (spec §2.18); the screen says so on the status line. Nothing typed, nothing
+ * happens.
+ *
+ * Every change to the words is passed on (`onEdit`), which is how the screen
+ * ends a search whose words have been changed or cleared. When a search is
+ * ended from somewhere else (its drawer closed) with its words still here, the
+ * field is emptied.
  *
  * Nothing is asked of the server while typing, which is how the API's search
  * is meant to be used ("runs on submit; no typeahead").
  *
  * A touch anywhere else puts the keyboard away (`searchFocus`).
  *
- * `children` is what sits under the field (the interest chips, the status line).
+ * `children` is what sits under the field (the interest chips, the status
+ * line, and the results drawer, which the field stays above).
  *
  * Kept, switched off (`RESULTS_HERE`), is what the field did the day before:
  *
@@ -55,8 +63,8 @@ import { MapButton } from './MapButton';
  *     `children` so nothing moved: a picture or the type's mark, the title,
  *     then what kind it is, when and where.
  *   - Choosing one showed it on the map (`onShowPost`). "See all results"
- *     handed the search to the list, as the Search key does. Nothing found
- *     said how far search looks.
+ *     ran the search, as the Search key does. Nothing found said how far
+ *     search looks.
  *   - The card was there while the field was being typed in; a touch anywhere
  *     else put the keyboard away and the card with it.
  *   - It asked as the person typed (backend request B17): only after a pause,
@@ -76,8 +84,10 @@ const PAUSE_MS = 350;
 const THUMB = 40;
 
 export function MapSearchBar({
+  searched,
+  onSearch,
+  onEdit,
   onShowPost,
-  onSeeAll,
   onChoose,
   onOpenFilters,
   filtersActive,
@@ -85,10 +95,14 @@ export function MapSearchBar({
 }: {
   /** What sits under the field; with `RESULTS_HERE`, the results are laid over it. */
   children?: ReactNode;
+  /** The words whose results are on the map now; null when no search is. */
+  searched: string | null;
+  /** The search run (the Search key), with what is in the field, trimmed. Never nothing. */
+  onSearch: (words: string) => void;
+  /** The words in the field were changed (typed over, or cleared), with what it holds now. */
+  onEdit: (text: string) => void;
   /** With `RESULTS_HERE`, an activity chosen from the results: show it on the map. */
   onShowPost: (post: ListedPost) => void;
-  /** The search run (the Search key): open the Explore list on these words. */
-  onSeeAll: (words: string) => void;
   onChoose: (location: PlaceLocation) => void;
   onOpenFilters: () => void;
   filtersActive: boolean;
@@ -102,6 +116,18 @@ export function MapSearchBar({
   const [fieldKey, setFieldKey] = useState(0);
   // Being typed in: the results show only then.
   const [typing, setTyping] = useState(false);
+
+  // The search on the map was ended somewhere else (its drawer was closed) with its words still
+  // in the field: the field starts clean. Ended by changing the words here, they are left alone.
+  const [was, setWas] = useState(searched);
+  if (searched !== was) {
+    setWas(searched);
+    if (searched === null && was !== null && text.trim() === was) {
+      setText('');
+      setTyping(false);
+      setFieldKey((k) => k + 1);
+    }
+  }
 
   // With `RESULTS_HERE`, what to look for: what is in the field once typing has paused.
   // (Nothing, while it is off: every search below is then given nothing to ask for.)
@@ -130,14 +156,14 @@ export function MapSearchBar({
     onShowPost(post);
   };
   /**
-   * The search goes to the Explore list, which opens on what `forWords` find. (One character
-   * goes too: the list puts it in its box and asks for more.) Nothing typed, nothing to hand over.
+   * The search is run: the screen takes the map to what `forWords` find. (One character goes
+   * too: the screen says it is too few.) Nothing typed, nothing to run.
    */
-  const seeAll = (forWords: string) => {
+  const run = (forWords: string) => {
     if (!forWords) return;
-    // The search carries on in the list: this field starts clean when it is come back to.
-    clear();
-    onSeeAll(forWords);
+    // The keyboard away. The words stay: they are what the map is showing.
+    leave();
+    onSearch(forWords);
   };
   const choosePlace = async (place: PlaceResult) => {
     if (search.locating) return;
@@ -170,14 +196,15 @@ export function MapSearchBar({
             onChangeText={(next) => {
               search.resetLocate();
               setText(next);
+              onEdit(next);
             }}
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
             maxLength={SEARCH_MAX}
             autoCorrect={false}
             returnKeyType="search"
-            // The Search key: the list opens on the words and what they find.
-            onSubmitEditing={() => seeAll(text.trim())}
+            // The Search key: the map goes to what the words find.
+            onSubmitEditing={() => run(text.trim())}
             clearable
             leading={<NativeIcon source={icons.search} size={16} color={theme.muted} />}
             trailing={busy ? <NativeSpinner size={14} color={theme.muted} /> : undefined}
@@ -239,7 +266,7 @@ export function MapSearchBar({
                   {activities.map((post) => (
                     <ActivityRow key={post.id} post={post} onPress={() => show(post)} />
                   ))}
-                  {more ? <LinkRow label={copy.seeAllResults} onPress={() => seeAll(words)} /> : null}
+                  {more ? <LinkRow label={copy.seeAllResults} onPress={() => run(words)} /> : null}
                 </>
               )}
 
