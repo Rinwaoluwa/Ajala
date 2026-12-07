@@ -35,6 +35,8 @@ export type PagerProps<T> = Omit<ViewProps, 'children'> & {
   onIndexChange: (index: number) => void;
   progress?: SharedValue<number>;
   height?: number;
+  /** Off, and a drag does not turn the page (a zoomed photo's drag moves the photo). On unless said. */
+  scrollEnabled?: boolean;
   className?: string;
 };
 
@@ -46,6 +48,7 @@ export function Pager<T>({
   onIndexChange,
   progress,
   height,
+  scrollEnabled = true,
   className,
   style,
   ...props
@@ -117,6 +120,7 @@ export function Pager<T>({
           renderItem={renderItem}
           horizontal
           pagingEnabled
+          scrollEnabled={scrollEnabled}
           showsHorizontalScrollIndicator={false}
           // Stop the rubber-band past the first and last page. Without this the
           // user can drag the strip clear of its bounds and see the background
