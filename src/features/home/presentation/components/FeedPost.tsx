@@ -29,10 +29,10 @@ import { homeCopy } from '../copy';
  * with everything the feed adds to it:
  *
  *   - **Photos** at its head when the post has any (`CardPhotos`): one at a
- *     time, in a frame the first one's own shape (never taller than it is
- *     wide), swiped between, with dots and a count. A tap opens that photo
- *     full screen, where it can be zoomed. A post with none is the same card
- *     without a head.
+ *     time, each whole as Instagram shows it, in a frame the first one's own
+ *     shape (3:4 upright to 1.91:1 wide), swiped between, with dots and a
+ *     count. A tap opens that photo full screen, where it can be zoomed. A
+ *     post with none is the same card without a head.
  *   - **Who posted it** (`PostHost`, product 30 Nov): their photo and name,
  *     opening their profile, with the type's tag straight after the name.
  *   - **The title and the price** when it has one. Not the

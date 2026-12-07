@@ -21,9 +21,9 @@ import { TravellerDots } from './TravellerDots';
 /**
  * A trip on the Trips tab, on every list: the card a post is on Home
  * (`PostListCard`, product 25 Nov), so a post looks the same wherever it is
- * listed. Its photos at the head when it has any, in a frame the first one's own
- * shape (never taller than it is wide), the type's tag, the title, the price
- * when it has one, and when and where.
+ * listed. Its photos at the head when it has any, each whole in a frame the
+ * first one's own shape (3:4 upright to 1.91:1 wide), the type's tag, the
+ * title, the price when it has one, and when and where.
  *
  * What is Trips' own:
  *

@@ -10,9 +10,9 @@ import { exploreCopy, typeLabels } from '../copy';
 /**
  * A post in the Explore list (search results and Meetups Near You): the app's
  * list card (`PostListCard`), the one the home feed's posts are, so a post
- * looks the same in both places. Its photos at the head when it has any, in a
- * frame the first one's own shape (never taller than it is wide), the type's
- * tag, the title, the price when it has one, when and where, and Join.
+ * looks the same in both places. Its photos at the head when it has any, each
+ * whole in a frame the first one's own shape (3:4 upright to 1.91:1 wide), the
+ * type's tag, the title, the price when it has one, when and where, and Join.
  * A quick look: the host's words are on the post.
  *
  * What it leaves off the feed's card:

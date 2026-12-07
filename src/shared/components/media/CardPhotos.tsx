@@ -24,7 +24,7 @@ import { useTheme } from '@shared/hooks/useTheme';
 import { palette } from '@shared/theme';
 
 import { Text } from '../ui/Text';
-import { cardPhotosFrame } from './cardPhotoFrame';
+import { cardPhotoBox, cardPhotosFrame } from './cardPhotoFrame';
 
 /**
  * The gesture library's scroll view, animated: once the photos move it keeps the touch, so
@@ -36,21 +36,24 @@ const Pages = Animated.createAnimatedComponent(GestureScrollView);
  * A post's photos at the head of its card (Home design, 24 Nov): the card's
  * whole width, one photo at a time.
  *
+ *   - **Every photo whole, as Instagram shows it** (product, 7 Dec: "show the
+ *     full photo like how instagram does it"): at its own shape, from 3:4
+ *     upright to 1.91:1 wide (`cardPhotoFrame`). One beyond those is cut off
+ *     evenly at two edges down to the nearer, as Instagram cuts it when it is
+ *     posted, and is whole a tap away. Never pulled out of shape.
  *   - **The first photo decides the frame** (product, 3 and 4 Dec: "like
- *     Instagram", "the first photo should determine the card's shape"). The
- *     frame takes that photo's own shape, so it is seen whole, edge to edge,
- *     without being opened: between a square and 1.91 to 1 (`cardPhotoFrame`).
- *     It is never taller than it is wide (product, 4 Dec: "there should be a
- *     max height"), so the post's details show under its photo and one photo
- *     does not fill the screen. Before that it was a banner sixteen to nine
- *     that every photo was cropped to, and a portrait photo showed a third of
- *     itself.
- *   - **Every photo fills the frame** (product, 4 Dec: no blur at a photo's
- *     edges). A first photo beyond those limits, and a later photo of another
- *     shape than the first, is enlarged in proportion until it does, and what
- *     does not fit is cut off evenly at two edges. It is never pulled out of
- *     shape, and it is whole a tap away. The frame is one height for all of a
- *     post's photos: it does not change under the finger as they are swiped.
+ *     Instagram", "the first photo should determine the card's shape"): its
+ *     own shape, so it fills the frame edge to edge. Until 7 Dec the frame
+ *     stopped at a square (product, 4 Dec: "there should be a max height"), so
+ *     the post's details showed under its photo, and before 3 Dec it was a
+ *     banner sixteen to nine that every photo was cropped to.
+ *   - **One frame for all of a post's photos**: the card does not change
+ *     height under the finger as they are swiped. A later photo of another
+ *     shape is whole in it as well, as wide as the frame or as tall, in the
+ *     middle, with the card's own colour above and below it or at its sides
+ *     (`cardPhotoBox`): Instagram's carousels of mixed shapes. Nothing blurred
+ *     is drawn beside a photo (product, 4 Dec). Until 7 Dec a later photo was
+ *     enlarged to fill the frame and cut off to do so.
  *   - The first photo's shape comes with the post when the list has it
  *     (`aspect`), so the card is the right height from its first frame. Without
  *     it the frame is square until the photo has loaded, and settles then; the
@@ -64,8 +67,10 @@ const Pages = Animated.createAnimatedComponent(GestureScrollView);
  *   - Dots at the foot say which is in front: the front one solid, the rest
  *     rings. They follow the scroll itself, on the UI thread, filling as a
  *     photo comes in. "1/4" at the foot's right counts them.
- *   - Both are white, on a soft dark fade at the photo's foot, so they read on
- *     a pale photo as well as a dark one.
+ *   - Both are white, each on a dark backing of its own, so they read on a
+ *     pale photo, a dark one and the card's colour around a photo alike. Until
+ *     7 Dec they sat on a soft dark fade across the frame's foot, which would
+ *     have greyed the card's colour under a photo drawn whole.
  *   - One photo alone is just the photo: no dots, no count, nothing to swipe.
  *
  * It has no corners of its own: the card it heads clips it.
@@ -113,6 +118,8 @@ export type CardPhotosProps = {
 
 const DOT = 7;
 const DOT_GAP = 7;
+/** What the dots and the count sit on: dark enough under white on any photo, or on the card. */
+const MARK_BACKING = 'rgba(0,0,0,0.55)';
 
 function CardPhotosComponent({
   images,
@@ -123,7 +130,6 @@ function CardPhotosComponent({
   label,
   blurred = false,
 }: CardPhotosProps) {
-  const theme = useTheme();
   const { height: screenHeight } = useWindowDimensions();
   const count = images.length;
   const first = images[0];
@@ -166,7 +172,8 @@ function CardPhotosComponent({
   if (count === 0) return null;
 
   return (
-    <View onLayout={onLayout} style={{ aspectRatio: frame, overflow: 'hidden', backgroundColor: theme.skeleton }}>
+    // No colour of its own: around a photo drawn whole in the middle is the card's.
+    <View onLayout={onLayout} style={{ aspectRatio: frame, overflow: 'hidden' }}>
       {count === 1 ? (
         <Tile
           // A new photo is a new tile: nothing learnt about the last one is kept.
@@ -178,6 +185,7 @@ function CardPhotosComponent({
           onOpen={onOpen}
           blurred={blurred}
           shape={shape}
+          frame={frame}
           placeholder={placeholder}
           onShape={shape === null ? learn : undefined}
           style={{ flex: 1 }}
@@ -206,6 +214,7 @@ function CardPhotosComponent({
               blurred={blurred}
               // The first photo's shape is known (it made the frame); a later photo's is learnt as it loads.
               shape={i === 0 ? shape : null}
+              frame={frame}
               placeholder={i === 0 ? placeholder : null}
               onShape={i === 0 && shape === null ? learn : undefined}
               style={{ width, height: '100%' }}
@@ -221,15 +230,19 @@ function CardPhotosComponent({
           accessible={false}
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
-          style={{
-            position: 'absolute',
-            inset: 0,
-            justifyContent: 'flex-end',
-            // The fade the white marks sit on: nothing over most of the photo.
-            experimental_backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.4) 100%)',
-          }}
+          // One line at the foot: the dots in the middle and the count at the right, centred on each other.
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 8, alignItems: 'center', justifyContent: 'center' }}
         >
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: DOT_GAP, marginBottom: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: DOT_GAP,
+              paddingHorizontal: 7,
+              paddingVertical: 6.5,
+              borderRadius: 999,
+              backgroundColor: MARK_BACKING,
+            }}
+          >
             {images.map((uri, i) => (
               <Dot key={`${i}:${uri}`} index={i} progress={progress} />
             ))}
@@ -238,11 +251,10 @@ function CardPhotosComponent({
             style={{
               position: 'absolute',
               right: 10,
-              bottom: 8,
               borderRadius: 999,
               paddingHorizontal: 8,
               paddingVertical: 2,
-              backgroundColor: 'rgba(0,0,0,0.55)',
+              backgroundColor: MARK_BACKING,
             }}
           >
             {/* It sits on the photo, which does not grow with the text size: nor does it, much. */}
@@ -275,12 +287,13 @@ function Dot({ index, progress }: { index: number; progress: SharedValue<number>
 }
 
 /**
- * One photo in the frame, filling it: all of a photo that is the frame's shape
- * (the first, which made the frame), and the middle of one that is not,
- * enlarged in proportion. Its own shape is the one it is told or the one it
- * learns as it loads.
+ * One photo in the frame, whole, at its own shape held between the limits
+ * (`cardPhotoBox`): filling the frame when it is the frame's shape (the first,
+ * which made it), else as wide as the frame or as tall, in the middle, with
+ * the card's colour around it. Its own shape is the one it is told or the one
+ * it learns as it loads; until then it fills the frame, grey.
  *
- * A tap reports where the tile is in the window and the photo's own shape, so
+ * A tap reports where the photo is drawn in the window and its own shape, so
  * the viewer can open by growing it from there to the whole photo.
  */
 function Tile({
@@ -291,6 +304,7 @@ function Tile({
   onOpen,
   blurred,
   shape: told,
+  frame,
   placeholder,
   onShape,
   style,
@@ -303,51 +317,66 @@ function Tile({
   blurred: boolean;
   /** This photo's width ÷ height when it is already known. */
   shape: number | null;
+  /** The frame's width ÷ height. */
+  frame: number;
   placeholder: string | null;
   /** Told the photo's shape once it has loaded. */
   onShape?: (aspect: number) => void;
   style: StyleProp<ViewStyle>;
 }) {
-  const tile = useRef<View>(null);
+  const theme = useTheme();
+  const drawn = useRef<View>(null);
   const [own, setOwn] = useState<number | null>(() => photoShape(uri));
   const shape = told ?? own;
+  const box = cardPhotoBox(shape, frame);
   const open = () => {
     const from = (x: number, y: number, width: number, height: number) => {
       onOpen(index, { x, y, width, height, radius: 0, aspect: shape });
     };
-    if (tile.current) tile.current.measureInWindow(from);
+    if (drawn.current) drawn.current.measureInWindow(from);
     else from(0, 0, 0, 0);
   };
   return (
     <Pressable
-      ref={tile}
-      // Measured where it is on screen: it must not be flattened out of the view tree.
-      collapsable={false}
       onPress={open}
       accessibilityRole="imagebutton"
       accessibilityLabel={
         label ? (count > 1 ? `${label}, photo ${index + 1} of ${count}` : `${label}, photo`) : undefined
       }
-      style={style}
+      style={[style, { alignItems: 'center', justifyContent: 'center' }]}
     >
-      <Image
-        source={{ uri }}
-        style={{ flex: 1 }}
-        contentFit="cover"
-        placeholder={placeholder ? { uri: placeholder } : undefined}
-        placeholderContentFit="cover"
-        transition={200}
-        recyclingKey={uri}
-        blurRadius={blurred ? 24 : undefined}
-        onLoad={(e) => {
-          const { width, height } = e.source;
-          if (!(width > 0 && height > 0)) return;
-          const loaded = width / height;
-          rememberPhotoShape(uri, loaded);
-          setOwn(loaded);
-          onShape?.(loaded);
-        }}
-      />
+      <View
+        ref={drawn}
+        // Measured where it is on screen: it must not be flattened out of the view tree.
+        collapsable={false}
+        style={[
+          box === null
+            ? { width: '100%', height: '100%' }
+            : box.fullWidth
+              ? { width: '100%', aspectRatio: box.aspect }
+              : { height: '100%', aspectRatio: box.aspect },
+          { backgroundColor: theme.skeleton },
+        ]}
+      >
+        <Image
+          source={{ uri }}
+          style={{ flex: 1 }}
+          contentFit="cover"
+          placeholder={placeholder ? { uri: placeholder } : undefined}
+          placeholderContentFit="cover"
+          transition={200}
+          recyclingKey={uri}
+          blurRadius={blurred ? 24 : undefined}
+          onLoad={(e) => {
+            const { width, height } = e.source;
+            if (!(width > 0 && height > 0)) return;
+            const loaded = width / height;
+            rememberPhotoShape(uri, loaded);
+            setOwn(loaded);
+            onShape?.(loaded);
+          }}
+        />
+      </View>
     </Pressable>
   );
 }
