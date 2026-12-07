@@ -3,9 +3,9 @@ import type { PostType } from '../domain/entities/Feed';
 /** The home feed's words, from the Figma frames. Copy not drawn there is marked. */
 
 export const homeCopy = {
-  // The header's line under the place (Home design, 22 Nov): "Find your next experience in Lagos".
-  deviceSubtitle: (place: string | null) =>
-    place ? `Find your next experience in ${place}` : 'Find your next experience near you',
+  // The header's line under the place (product, 7 Dec): "Exploring your current city.", whatever
+  // the place. It named it before ("Find your next experience in Lagos", Home design 22 Nov).
+  deviceSubtitle: (place: string | null) =>(`Exploring your current city.`),
   // The header's big line when the server names no region for the phone's location.
   nearYou: 'Near you',
   // A feed that Travel has moved to another city. People read "travel", never "teleport"
