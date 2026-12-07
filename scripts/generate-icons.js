@@ -31,7 +31,8 @@ const ICONS = {
   luggage: { file: 'luggage.svg' },
   profile: { file: 'profile.svg' },
   like: { file: 'like.svg' },
-  bell: { file: 'bell.svg' },
+  // Drawn from a picture of the bell (product, 7 Dec): a loop on top, the clapper a half circle under the rim.
+  bell: { file: 'bell.svg', stroked: true },
   chat: { file: 'chat.svg' },
   pin: { file: 'map.svg' },
   // A post's actions (supplied 22 Nov 2026). Drawn as strokes, not shapes: `stroked`.

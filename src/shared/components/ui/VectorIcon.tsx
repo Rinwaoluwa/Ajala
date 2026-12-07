@@ -23,9 +23,9 @@ import {
  * `flat` the strokes are the fill's own colour: the shape in one tone, with no
  * outline to it.
  *
- * A `stroked` icon (a post's heart, comment and bookmark) is supplied as a
- * stroke: outlined, the stroke is drawn in `color`; filled, the same shape is
- * painted in `color` under its stroke.
+ * A `stroked` icon (a post's heart, comment and bookmark, and the bell) is
+ * supplied as a stroke: outlined, the stroke is drawn in `color`; filled, the
+ * same shape is painted in `color` under its stroke.
  *
  * At rest only the state showing is drawn. Both are drawn, one over the other,
  * just for the 160ms of a cross-fade. There are three of these on every feed

@@ -37,9 +37,11 @@ import { ProTag } from './ProTag';
  * Mist on dark (product, 6 Dec). The chat is a round speech bubble with three
  * dots in it, from a picture of the icon: Ionicons'
  * `chatbubble-ellipses-outline`, the ready-made icon that is the picture's
- * shape. The bell is the supplied outline (`VectorIcon`), not filled, so the
- * two match. Both were filled from 30 Nov until then, the chat as the supplied
- * bubble.
+ * shape. The bell is drawn from a picture of it too (product, 7 Dec): a loop on
+ * top, a skirt that flares to a flat rim, the clapper a half circle under it.
+ * No ready-made bell has the loop, so it is the app's own (`VectorIcon`'s
+ * `bell`, in strokes). Both were filled from 30 Nov until 6 Dec, the chat as
+ * the supplied bubble.
  *
  * The bell carries a small coral count while notifications are unread
  * (`unreadCount`, from the notifications feature via the route), and the chat
